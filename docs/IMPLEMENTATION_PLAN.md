@@ -1,0 +1,73 @@
+# MachineCore — implementation stages and acceptance criteria
+
+Plan derived from `MEMS_MASTER_SPECIFICATION_v1.2.md`. Stage 0 must be reviewed before business implementation begins. Each implementation task should use a separate branch, focused commit, applicable checks and updated docs.
+
+## Stage 0 — Architecture and documentation (current)
+
+Deliver C4 context/container diagrams, conceptual PostgreSQL ERD, DDD model and context boundaries, tenant/access/session model, price import and SSRF design, repository and operations plans, contributor instructions and acceptance sequence.
+
+**Acceptance:** all requested architecture documents exist; key choices include rationale and alternatives; unresolved operator/product decisions are named; no business feature code is started; architecture is reviewed and approved before Stage 1.
+
+## Stage 1 — Technical foundation
+
+Repository layout, Next.js frontend, Django backend, custom user model before first migration, PostgreSQL, Docker Compose, CI baseline, health checks and structured logging.
+
+**Acceptance:** clean local setup from documentation; pinned compatible dependencies; migrations apply on PostgreSQL; frontend/backend images build; secrets absent from Git; CI checks the protected branch; no production deployment configured by default.
+
+## Stage 2 — Organizations and identity
+
+Organization, User, membership, invitations, login/session, roles/permissions, audit and tenant isolation.
+
+**Acceptance:** public signup disabled; invite token hashed, single use, expiring/revocable; email identity enforced; active org switch is server validated; API/file/job tenant boundary tests cover two organizations; roles enforced in backend.
+
+## Stage 3 — Projects and machine structure
+
+Organization-scoped projects, project members, status/archive, hierarchical nodes, moves and reusable templates.
+
+**Acceptance:** project belongs to exactly one organization; tree cannot cycle or cross projects; change history/audit exists; authorization and structure integrity checks pass.
+
+## Stage 4 — Component catalog
+
+Global reference and organization-private components, manufacturers, categories, units, parameters and component documents.
+
+**Acceptance:** private data remains tenant scoped; duplicate identity policy is explicit; component reuse does not merge project quantities or historical project data.
+
+## Stage 5 — Suppliers and price import
+
+Suppliers, offers, import jobs, layered extraction, review/approval UI, snapshots, manual refresh/schedules, Celery/Beat and SSRF controls.
+
+**Acceptance:** every URL is validated at connection and redirect; internal destinations blocked; retries idempotent; failures preserve last good price; uncertain values are visibly uncertain; approval required before catalog write; fixture-based extractor and tenant security checks pass; no CAPTCHA/auth bypass.
+
+## Stage 6 — BOM and cost management
+
+BOM queries/export, Decimal costing, estimates, budget, VAT/currency and approved historical snapshots.
+
+**Acceptance:** critical calculations have tests; incomparable currency/tax/unit values are not silently combined; approved estimate is reproducible and unchanged by price refresh; exports enforce tenant/project access.
+
+## Stage 7 — Electrical and automation
+
+Cabinets/devices, tags, PLC/HMI, I/O, signals, drives, networks, files and BOM links.
+
+**Acceptance:** discipline-specific identities and ownership are validated; records link to project/revision; tenant authorization applies to every endpoint/export.
+
+## Stage 8 — Pneumatics and documentation
+
+Pneumatic devices/schematics and private persistent file storage for PDFs, CAD and office files.
+
+**Acceptance:** upload validation, generated paths, quotas and authorization checked; files survive container rebuild; reconciliation/backup documented; download cannot cross tenant scope.
+
+## Stage 9 — Revisions and reporting
+
+Revision approval/comparison/restore semantics, audit views and reporting.
+
+**Acceptance:** approved revision state is immutable and restorable; reports/export apply permission and snapshot rules; significant changes auditable.
+
+## Stage 10 — Production readiness
+
+Security review, backup/restore drills, Hostinger deployment, TLS, monitoring, operational runbooks and admin docs.
+
+**Acceptance:** required CI checks pass; backup copies are encrypted and offsite; restore is demonstrated; RPO/RTO measured and documented; ports/secrets/volumes reviewed; HTTPS and monitoring active; controlled migration and rollback procedure rehearsed.
+
+## Review gate and unresolved choices
+
+Before Stage 1: review this architecture and approve or revise the proposed session model, role matrix, RLS decision, file retention/limits, mail provider, cost/VAT policy, revision snapshot strategy, backup RPO/RTO and anticipated tenant/volume scale. Approval is required by the master specification; architecture work does not constitute that approval.
