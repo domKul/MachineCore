@@ -53,6 +53,8 @@ export default function Home() {
   const [orgSlug, setOrgSlug] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("engineer");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const loadSession = useCallback(async () => {
     setLoading(true);
@@ -183,6 +185,7 @@ export default function Home() {
   return (
     <main className="app-shell">
       <header className="topbar">
+        <button className="sidebar-toggle" type="button" aria-label={sidebarOpen ? "Zamknij menu" : "Otwórz menu"} aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((open) => !open)}>☰</button>
         <Link className="brand" href="/" aria-label="MachineCore — strona główna">
           <span className="brand-mark" aria-hidden="true">M</span><span>MachineCore</span>
         </Link>
@@ -192,12 +195,30 @@ export default function Home() {
         </div>
       </header>
 
+      <div className="app-layout">
+      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`} aria-label="Nawigacja przestrzeni">
+        <div className="sidebar-organization">
+          <span className="organization-monogram" aria-hidden="true">{activeOrganization?.name.slice(0, 1).toUpperCase() ?? "M"}</span>
+          <span><small>ORGANIZACJA</small><strong>{activeOrganization?.name ?? "Twoje konto"}</strong></span>
+          <span className="sidebar-chevron" aria-hidden="true">⌄</span>
+        </div>
+        <a className="sidebar-link sidebar-link-active" href="#organizations" onClick={() => setSidebarOpen(false)}><span aria-hidden="true">▦</span> Organizacje</a>
+        <div className="sidebar-section-heading"><span>PROJEKTY</span></div>
+        <div className="project-tree" id="projects">
+          <span className="tree-branch" aria-hidden="true">⌁</span>
+          <p>Twoje projekty<br /><small>Wybierz organizację, aby zobaczyć jej projekty.</small></p>
+        </div>
+        <div className="sidebar-bottom">
+          <a className="sidebar-link" href="#settings" onClick={() => { setSettingsOpen(true); setSidebarOpen(false); }}><span aria-hidden="true">⚙</span> Ustawienia i dostęp</a>
+          <div className="sidebar-user"><span className="avatar">{(session.user.first_name || session.user.email).slice(0, 1).toUpperCase()}</span><span><strong>{session.user.first_name || "Twoje konto"}</strong><small>{activeOrganization ? roleLabels[activeOrganization.role] ?? activeOrganization.role : session.user.email}</small></span></div>
+        </div>
+      </aside>
       <section className="workspace">
         <div className="page-heading">
           <div>
-            <p className="eyebrow">Tożsamość i dostęp</p>
-            <h1>Twoje organizacje</h1>
-            <p className="intro">Wybierz aktywną organizację, aby pracować w jej przestrzeni.</p>
+            <p className="eyebrow">Przestrzeń robocza</p>
+            <h1>Organizacje</h1>
+            <p className="intro">Wybierz organizację, aby przejść do jej pracy i projektów.</p>
           </div>
           <span className="locale-chip">pl-PL · Europe/Warsaw · PLN</span>
         </div>
@@ -205,6 +226,8 @@ export default function Home() {
         {error && <p className="notice notice-error" role="alert">{error}</p>}
         {notice && <p className="notice notice-success" role="status">{notice}</p>}
 
+        <section id="organizations" aria-label="Organizacje">
+        <div className="section-title"><div><h2>Twoje organizacje</h2><p>Przełącz aktywną przestrzeń roboczą</p></div><span className="count-chip">{session.organizations.length} {session.organizations.length === 1 ? "organizacja" : "organizacje"}</span></div>
         <div className="org-grid">
           {session.organizations.map((organization) => (
             <button
@@ -228,7 +251,11 @@ export default function Home() {
             </div>
           )}
         </div>
+        </section>
 
+        <details className="settings-disclosure" id="settings" open={settingsOpen} onToggle={(event) => setSettingsOpen(event.currentTarget.open)}>
+        <summary><span className="settings-symbol" aria-hidden="true">⚙</span><span><strong>Ustawienia i dostęp</strong><small>Zarządzaj kontem, organizacją i członkami</small></span><span className="disclosure-chevron" aria-hidden="true">⌄</span></summary>
+        <div className="settings-content">
         {session.user.is_staff && (
           <section className="panel" aria-labelledby="create-org-title">
             <div className="panel-heading">
@@ -286,12 +313,16 @@ export default function Home() {
             </div>}
           </section>
         )}
+        {!canManage && !session.user.is_staff && <p className="settings-hint">Ustawieniami tej organizacji zarządza jej administrator.</p>}
+        </div>
+        </details>
 
         <section className="security-note">
           <span className="security-icon" aria-hidden="true">✓</span>
           <p>Aktywna organizacja jest weryfikowana przez serwer przy każdym żądaniu.</p>
         </section>
       </section>
+      </div>
       <footer>MachineCore · bezpieczna przestrzeń pracy inżynierskiej</footer>
     </main>
   );
