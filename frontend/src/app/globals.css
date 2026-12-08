@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --ink: #172a3a;
+  --muted: #627587;
+  --line: #dce5eb;
+  --accent: #0c8b87;
+  --canvas: #f3f7f8;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.shell { min-height: 100vh; display: flex; flex-direction: column; }
+.topbar { height: 76px; padding: 0 clamp(24px, 7vw, 112px); display: flex; align-items: center; justify-content: space-between; background: #fff; border-bottom: 1px solid var(--line); }
+.brand { display: inline-flex; gap: 11px; align-items: center; color: var(--ink); text-decoration: none; font-size: 18px; font-weight: 700; letter-spacing: -.03em; }
+.brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; background: var(--ink); color: #fff; font-size: 15px; }
+.environment { color: var(--muted); font-size: 13px; }
+.welcome { width: min(720px, calc(100% - 40px)); margin: auto; padding: 92px 0 120px; }
+.eyebrow { margin: 0 0 18px; color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+h1 { max-width: 620px; margin: 0; font-size: clamp(38px, 6vw, 64px); line-height: 1.04; letter-spacing: -.055em; }
+.intro { max-width: 570px; margin: 23px 0 38px; color: var(--muted); font-size: 17px; line-height: 1.65; }
+.status-card { display: flex; align-items: flex-start; gap: 14px; padding: 20px 22px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 26px rgb(23 42 58 / 4%); }
+.status-dot { width: 10px; height: 10px; flex: 0 0 auto; margin-top: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px #e4f4f2; }
+.status-card strong { font-size: 14px; }
+.status-card p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+footer { padding: 22px clamp(24px, 7vw, 112px); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+
+@media (max-width: 560px) {
+  .topbar { height: 64px; }
+  .environment { font-size: 11px; }
+  .welcome { padding: 76px 0 100px; }
+}

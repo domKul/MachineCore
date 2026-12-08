@@ -15,7 +15,7 @@ Status: target plan for Hostinger VPS; production details such as domain, secret
 
 Production target: Caddy, Next.js frontend, Django/Gunicorn API, PostgreSQL, Redis, Celery worker, Celery Beat, and optionally a separately isolated Playwright worker. Private Docker network; persistent PostgreSQL and document volumes; health checks; structured logs; worker resource limits. Do not publish PostgreSQL or Redis ports publicly.
 
-Use separate dev/prod Compose configuration and Dockerfiles for frontend/backend. Run migrations once as an explicit controlled release job after backup/compatibility review, not automatically in every web container startup. Apply expand/contract migrations for changes that span versions.
+The current `docker-compose.yml` is local development only and binds application ports to loopback; it must not be used as a production deployment file. Frontend and backend Dockerfiles provide distinct development and production targets. Add the production Compose overlay with Caddy, HTTPS, production networks, secret handling and resource limits during production-readiness work, after domain and VPS settings are known. Run migrations once as an explicit controlled release job after backup/compatibility review, not automatically in every web container startup. Apply expand/contract migrations for changes that span versions.
 
 ## Release runbook (planned)
 
