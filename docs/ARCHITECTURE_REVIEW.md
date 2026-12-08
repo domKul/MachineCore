@@ -8,6 +8,26 @@ The system is a Polish-first modular monolith using Next.js, Django/DRF, Postgre
 
 These are proposed defaults from the existing architecture and specification; this checklist does not silently finalize open product or operational decisions.
 
+## Coverage of the master specification
+
+| Required architecture item | Document(s) |
+|---|---|
+| C4 system and container diagrams | `docs/ARCHITECTURE.md` |
+| PostgreSQL ERD and entities | `docs/DATABASE_SCHEMA.md` |
+| DDD model, bounded contexts and dependencies | `docs/DOMAIN_MODEL.md`, `docs/ARCHITECTURE.md` |
+| Tenant isolation and authorization | `docs/MULTI_TENANCY.md`, `docs/SECURITY.md` |
+| Users, invitations, roles, sessions and API authorization | `docs/DOMAIN_MODEL.md`, `docs/MULTI_TENANCY.md`, `docs/SECURITY.md` |
+| Supplier offers, price snapshots and import jobs | `docs/PRICE_IMPORT.md`, `docs/DATABASE_SCHEMA.md` |
+| Celery tasks, scheduling and failure handling | `docs/PRICE_IMPORT.md`, `docs/DEPLOYMENT.md` |
+| SSRF protections and optional Playwright isolation | `docs/SECURITY.md`, `docs/PRICE_IMPORT.md`, `docs/ARCHITECTURE.md` |
+| Private VPS file storage | `docs/SECURITY.md`, `docs/DATABASE_SCHEMA.md`, `docs/DEPLOYMENT.md` |
+| Repository structure and contributor rules | `README.md`, `AGENTS.md` |
+| Testing, coding standards and CI/CD | `docs/TESTING.md`, `docs/CODING_STANDARDS.md`, `docs/DEPLOYMENT.md` |
+| Deployment, backup and recovery | `docs/DEPLOYMENT.md`, `docs/SECURITY.md` |
+| Implementation stages and acceptance criteria | `docs/IMPLEMENTATION_PLAN.md` |
+
+The requested architecture artifacts are present. This coverage check does not replace review of their technical content or the decisions below.
+
 ## Decisions requiring review
 
 | Topic | Proposed baseline | Decision needed |
