@@ -50,4 +50,4 @@ The requested architecture artifacts are present. This coverage check does not r
 - Outcome: pending approval
 - Required changes / conditions: pending
 
-After the decisions above are recorded, update the relevant architecture documents and this outcome. Stage 3 implementation can begin once the architecture gate is explicitly approved.
+After the decisions above are recorded, update the relevant architecture documents and this outcome. Stage 3 implementation has begun at the user's direct instruction; that instruction does not record the architecture decisions or change this checklist's pending review outcome.

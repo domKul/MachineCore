@@ -16,6 +16,7 @@ MachineCore is a Polish-first engineering management system for industrial machi
 - [Deployment, CI/CD and recovery](docs/DEPLOYMENT.md)
 - [Implementation plan and acceptance criteria](docs/IMPLEMENTATION_PLAN.md)
 - [Architecture review checklist](docs/ARCHITECTURE_REVIEW.md)
+- [Project Engineering](docs/PROJECTS.md)
 
 ## Proposed repository layout
 
@@ -42,4 +43,4 @@ Copy `.env.example` to `.env`, then run `docker compose up --build`. Apply schem
 
 ## Status
 
-Stage 0 architecture documents are prepared and awaiting explicit review and approval. The Stage 1 technical foundation and Stage 2 identity implementation already exist; business feature work beyond identity remains gated on that review. Stage 2 includes verified-email login, Django session authentication, organization membership and switching, role-managed invitations, password recovery, and audit events. See the implementation plan and architecture review checklist for the current gate.
+Stage 0 architecture documents are prepared and awaiting explicit review and approval. Stage 1 and Stage 2 foundations are implemented; Stage 3 project and machine structure work is in progress on `codex/stage-3-projects`. Stage 2 includes verified-email login, Django session authentication, organization membership and switching, role-managed invitations, password recovery, and audit events. See the implementation plan for stage status.

@@ -28,6 +28,7 @@ type Member = {
   is_active: boolean;
 };
 type Invitation = { id: string; email: string; role: string; expires_at: string; accepted_at: string | null };
+type Project = { id: string; code: string; name: string; status: string; due_date: string | null; budget: string | null; budget_currency: string };
 
 const roleLabels: Record<string, string> = {
   owner: "Właściciel",
@@ -46,6 +47,7 @@ export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -53,6 +55,8 @@ export default function Home() {
   const [orgSlug, setOrgSlug] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("engineer");
+  const [projectCode, setProjectCode] = useState("");
+  const [projectName, setProjectName] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -63,6 +67,11 @@ export default function Home() {
       setSession(current);
       setError("");
       const active = current.organizations.find((organization) => organization.is_current);
+      if (active) {
+        setProjects(await apiRequest<Project[]>(`/api/v1/organizations/${active.id}/projects/`));
+      } else {
+        setProjects([]);
+      }
       if (active && ["owner", "admin"].includes(active.role)) {
         const [memberRows, inviteRows] = await Promise.all([
           apiRequest<Member[]>(`/api/v1/organizations/${active.id}/members/`),
@@ -125,6 +134,25 @@ export default function Home() {
     }
   }
 
+  async function createProject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const active = session?.organizations.find((organization) => organization.is_current);
+    if (!active) return;
+    setError("");
+    try {
+      const created = await apiRequest<Project>(`/api/v1/organizations/${active.id}/projects/`, {
+        method: "POST",
+        body: JSON.stringify({ code: projectCode, name: projectName }),
+      });
+      setProjectCode("");
+      setProjectName("");
+      setNotice(`Utworzono projekt ${created.code}.`);
+      await loadSession();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Nie udało się utworzyć projektu.");
+    }
+  }
+
   async function inviteMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const active = session?.organizations.find((organization) => organization.is_current);
@@ -181,6 +209,7 @@ export default function Home() {
 
   const activeOrganization = session.organizations.find((organization) => organization.is_current);
   const canManage = Boolean(activeOrganization && ["owner", "admin"].includes(activeOrganization.role));
+  const canCreateProject = Boolean(activeOrganization && ["owner", "admin", "project_manager"].includes(activeOrganization.role));
 
   return (
     <main className="app-shell">
@@ -204,10 +233,13 @@ export default function Home() {
         </div>
         <a className="sidebar-link sidebar-link-active" href="#organizations" onClick={() => setSidebarOpen(false)}><span aria-hidden="true">▦</span> Organizacje</a>
         <div className="sidebar-section-heading"><span>PROJEKTY</span></div>
-        <div className="project-tree" id="projects">
-          <span className="tree-branch" aria-hidden="true">⌁</span>
-          <p>Twoje projekty<br /><small>Wybierz organizację, aby zobaczyć jej projekty.</small></p>
-        </div>
+        <nav className="project-tree-list" id="projects" aria-label="Projekty organizacji">
+          {projects.length === 0 ? <p className="project-tree-empty">Brak aktywnych projektów</p> : projects.map((project) => (
+            <Link className="project-tree-link" href={`/projects/${project.id}`} key={project.id} onClick={() => setSidebarOpen(false)}>
+              <span aria-hidden="true">⌁</span><span>{project.code}</span>
+            </Link>
+          ))}
+        </nav>
         <div className="sidebar-bottom">
           <a className="sidebar-link" href="#settings" onClick={() => { setSettingsOpen(true); setSidebarOpen(false); }}><span aria-hidden="true">⚙</span> Ustawienia i dostęp</a>
           <div className="sidebar-user"><span className="avatar">{(session.user.first_name || session.user.email).slice(0, 1).toUpperCase()}</span><span><strong>{session.user.first_name || "Twoje konto"}</strong><small>{activeOrganization ? roleLabels[activeOrganization.role] ?? activeOrganization.role : session.user.email}</small></span></div>
@@ -251,6 +283,23 @@ export default function Home() {
             </div>
           )}
         </div>
+        </section>
+
+        <section id="projects-list" aria-label="Projekty">
+          <div className="section-title"><div><h2>Projekty</h2><p>{activeOrganization ? `Projekty organizacji ${activeOrganization.name}` : "Najpierw wybierz aktywną organizację"}</p></div><span className="count-chip">{projects.length} {projects.length === 1 ? "projekt" : "projektów"}</span></div>
+          {canCreateProject && <form className="project-create-form" onSubmit={createProject}>
+            <label>Kod projektu<input value={projectCode} onChange={(event) => setProjectCode(event.target.value)} required maxLength={64} placeholder="np. MC-2026-01" /></label>
+            <label>Nazwa projektu<input value={projectName} onChange={(event) => setProjectName(event.target.value)} required maxLength={200} placeholder="np. Linia pakująca" /></label>
+            <button className="button button-primary" type="submit">Utwórz projekt</button>
+          </form>}
+          <div className="project-card-grid">
+            {projects.map((project) => <Link className="project-card" href={`/projects/${project.id}`} key={project.id}>
+              <span className="project-card-mark" aria-hidden="true">{project.code.slice(0, 1)}</span>
+              <span className="project-card-copy"><strong>{project.name}</strong><small>{project.code} · {project.status === "draft" ? "Szkic" : project.status === "active" ? "W realizacji" : project.status}</small></span>
+              <span className="project-card-arrow" aria-hidden="true">→</span>
+            </Link>)}
+            {projects.length === 0 && <div className="empty-card"><strong>Nie ma jeszcze projektów</strong><p>Utwórz projekt, aby rozpocząć budowę struktury maszyny.</p></div>}
+          </div>
         </section>
 
         <details className="settings-disclosure" id="settings" open={settingsOpen} onToggle={(event) => setSettingsOpen(event.currentTarget.open)}>

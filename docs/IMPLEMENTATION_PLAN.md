@@ -1,6 +1,6 @@
 # MachineCore — implementation stages and acceptance criteria
 
-Plan derived from `MEMS_MASTER_SPECIFICATION_v1.2.md`. The Stage 0 architecture documents are present, but this repository does not record an explicit approval; the review gate therefore remains open. Stage 1 and Stage 2 code already exist, but no further business feature implementation should begin until the gate is recorded as approved. Each implementation task uses a separate branch, focused commit, applicable checks and updated docs.
+Plan derived from `MEMS_MASTER_SPECIFICATION_v1.2.md`. The Stage 0 architecture documents are present, but this repository does not record an explicit approval; the review gate remains open. Stage 1 and Stage 2 code already exist. Stage 3 is now in progress on direct user instruction while the architecture review outcome remains pending; record the review decisions before treating the architecture baseline as approved. Each implementation task uses a separate branch, focused commit, applicable checks and updated docs.
 
 ## Stage 0 — Architecture and documentation (review pending)
 
@@ -22,11 +22,13 @@ Organization, User, membership, invitations, login/session, roles/permissions, a
 
 **Delivery:** implemented on `identity/stage-2`. Backend tests exercise verified-email login, two-organization authorization boundaries, invite hashing/acceptance/revocation, last-owner protection, audit append-only behavior and the absence of public signup. Tenant authorization for project records, files, and background jobs is added alongside those later stages.
 
-## Stage 3 — Projects and machine structure
+## Stage 3 — Projects and machine structure (in progress)
 
 Organization-scoped projects, project members, status/archive, hierarchical nodes, moves and reusable templates.
 
 **Acceptance:** project belongs to exactly one organization; tree cannot cycle or cross projects; change history/audit exists; authorization and structure integrity checks pass.
+
+**Delivery in progress:** project and project membership models/API, optimistic project updates and archival, machine node creation/edit/move/subtree archival, organization-owned structural templates, and audit events are implemented on `codex/stage-3-projects`. The Polish UI supports project creation, metadata editing, assignments, machine tree changes and templates. Stage 3 is not marked complete until required authorization, integrity and PostgreSQL migration checks have been added and pass, and remaining review items are resolved.
 
 ## Stage 4 — Component catalog
 

@@ -1,6 +1,6 @@
 # MachineCore — PostgreSQL schema proposal
 
-Status: conceptual ERD with the Stage 2 identity foundation implemented. The organization, membership, invitation, email-verification, and audit entities described below are now backed by Django migrations. Remaining entities are still a design baseline. Use UUID primary keys for externally referenced business records; all tenant-owned records carry `organization_id` even where ownership is derivable.
+Status: conceptual ERD with the Stage 2 identity foundation and the initial Stage 3 Project Engineering models implemented. Organization, membership, invitation, email-verification, audit, project, project membership, machine node, and node template records are backed by Django migrations. Later bounded contexts remain a design baseline. Use UUID primary keys for externally referenced business records; all tenant-owned records carry `organization_id` even where ownership is derivable.
 
 ## ERD
 
@@ -52,6 +52,8 @@ erDiagram
 - `AuditLog`: organization, actor nullable for system actions, action, target type/id, timestamp, safe JSON metadata. Append-only application policy.
 
 Stage 2 implementation notes: `Organization`, `OrganizationMembership`, and `OrganizationInvitation` use UUID primary keys. Membership is unique per organization/user and indexed by organization, active state, and role. Invitations store only a SHA-256 token hash and enforce one pending invitation per organization/email. `EmailVerificationToken` stores a hash and expiry. `AuditLog` blocks row updates/deletes through its model API.
+
+Stage 3 implementation notes: projects are unique by `(organization_id, code)` and carry a version for optimistic updates. Project membership is unique by `(project_id, user_id)`. Machine nodes carry organization and project IDs; parent and target project relationships are checked in application services, and moves lock the project and reject cycles. Node templates are organization-owned validated snapshots capped at 1,000 nodes and 128 levels. Audit events record project, membership, node and template mutations.
 
 ### Projects, structure, catalog
 
