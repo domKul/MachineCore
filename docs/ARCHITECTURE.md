@@ -1,6 +1,6 @@
 # MachineCore — architecture
 
-Status: proposed Stage 0 baseline, pending architecture review. This document describes the intended system; it is not evidence that these services have been implemented.
+Status: Stage 0 architecture baseline approved on 2026-12-08. This document describes the intended system; it is not evidence that all described services have been implemented. Approved choices and deferred operational parameters are tracked in `docs/ARCHITECTURE_REVIEW.md`.
 
 ## Goals and constraints
 

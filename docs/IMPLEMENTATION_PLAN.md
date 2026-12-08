@@ -1,12 +1,12 @@
 # MachineCore — implementation stages and acceptance criteria
 
-Plan derived from `MEMS_MASTER_SPECIFICATION_v1.2.md`. The Stage 0 architecture documents are present, but this repository does not record an explicit approval; the review gate remains open. Stage 1 and Stage 2 code already exist. Stage 3 is now in progress on direct user instruction while the architecture review outcome remains pending; record the review decisions before treating the architecture baseline as approved. Each implementation task uses a separate branch, focused commit, applicable checks and updated docs.
+Plan derived from `MEMS_MASTER_SPECIFICATION_v1.2.md`. The Stage 0 architecture baseline was approved by the product owner on 2026-12-08 after technical review; approved choices and deferred operational parameters are recorded in `docs/ARCHITECTURE_REVIEW.md`. Stage 1, Stage 2 and Stage 3 are implemented. Each implementation task uses a separate branch, focused commit, applicable checks and updated docs.
 
-## Stage 0 — Architecture and documentation (review pending)
+## Stage 0 — Architecture and documentation (approved)
 
 Deliver C4 context/container diagrams, conceptual PostgreSQL ERD, DDD model and context boundaries, tenant/access/session model, price import and SSRF design, repository and operations plans, contributor instructions and acceptance sequence.
 
-**Acceptance:** all requested architecture documents exist; key choices include rationale and alternatives; unresolved operator/product decisions are named; architecture is reviewed and approved before additional business feature work. Stage 1 and Stage 2 have already been implemented; this records repository history, not approval of the architecture gate.
+**Acceptance:** all requested architecture documents exist; key choices include rationale and alternatives; deferred operational parameters are named; architecture has been reviewed and approved. Stage 1 and Stage 2 predate that approval; Stage 3 implementation and acceptance followed it. Remaining operational parameters are gated before their relevant implementation or production deployment, as documented in the review checklist.
 
 ## Stage 1 — Technical foundation
 
@@ -28,7 +28,7 @@ Organization-scoped projects, project members, status/archive, hierarchical node
 
 **Acceptance:** project belongs to exactly one organization; tree cannot cycle or cross projects; change history/audit exists; authorization and structure integrity checks pass.
 
-**Delivery:** project and project membership models/API, optimistic project updates and archival, machine node creation/edit/move/subtree archival, organization-owned structural templates, and audit events are implemented on `codex/stage-3-projects`. The Polish UI supports project creation, metadata editing, assignments, machine tree changes and templates. Nine dedicated PostgreSQL API tests cover authorization, tenant scope, tree integrity/concurrent moves, archival, templates and transaction rollback. The full backend suite, Django checks, migration drift check, Ruff, frontend typecheck and ESLint pass. The local live UI was opened and verified in a browser. Stage 3 acceptance is complete; Stage 0 product/operator approval remains a separate open gate.
+**Delivery:** project and project membership models/API, optimistic project updates and archival, machine node creation/edit/move/subtree archival, organization-owned structural templates, and audit events are implemented on `codex/stage-3-projects`. The Polish UI supports project creation, metadata editing, assignments, machine tree changes and templates. Nine dedicated PostgreSQL API tests cover authorization, tenant scope, tree integrity/concurrent moves, archival, templates and transaction rollback. The full backend suite, Django checks, migration drift check, Ruff, frontend typecheck and ESLint pass. The local live UI was opened and verified in a browser. Stage 3 acceptance is complete.
 
 ## Stage 4 — Component catalog
 

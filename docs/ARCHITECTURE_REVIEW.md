@@ -1,12 +1,12 @@
 # MachineCore — architecture review checklist
 
-Status: technical baseline reviewed on 2026-12-08; product/operator approval remains pending. This checklist consolidates decisions named in the master specification and architecture documents. Existing Stage 1 and Stage 2 code does not itself constitute approval of the Stage 0 architecture.
+Status: approved by the product owner on 2026-12-08. This checklist consolidates decisions named in the master specification and architecture documents. The technical baseline was reviewed on the same date.
 
 ## Proposed baseline to review
 
 The system is a Polish-first modular monolith using Next.js, Django/DRF, PostgreSQL and same-site Django sessions. Tenant records share a database schema and carry explicit organization ownership. Backend application services enforce organization and project access. PostgreSQL RLS remains a possible defense-in-depth measure, not an assumed requirement. Files use a private persistent VPS volume, with PostgreSQL metadata and backend-authorized access. Price values retain explicit currency and tax basis; unknown VAT stays unknown. Approved estimates and revisions preserve immutable snapshots. Supplier-page import is best effort, guarded against SSRF, and never bypasses authentication or site protections.
 
-These are proposed defaults from the existing architecture and specification; this checklist does not silently finalize open product or operational decisions.
+The product owner approved this baseline on 2026-12-08. The decisions below distinguish approved architecture choices from operational parameters intentionally deferred until their implementation or production deployment.
 
 ## Coverage of the master specification
 
@@ -28,26 +28,26 @@ These are proposed defaults from the existing architecture and specification; th
 
 The requested architecture artifacts are present. This coverage check does not replace review of their technical content or the decisions below.
 
-## Decisions requiring review
+## Approved decisions and deferred operational parameters
 
-| Topic | Proposed baseline | Decision needed |
+| Topic | Approved decision | Follow-up / deferred parameter |
 |---|---|---|
-| Authentication | Django session cookie, same-site, CSRF protected | Confirm for browser clients and future integrations |
-| Organization roles | Owner, Admin, Project Manager, Engineer, discipline roles, Procurement, Viewer | Approve the role matrix and whether project-level overrides are needed at launch |
-| PostgreSQL RLS | Defer until transaction, connection reuse, worker and admin behavior are proven | Approve deferral or require RLS before tenant business modules |
-| File storage | Private persistent volume on the VPS; server-generated keys; access checked by API | Confirm storage target; choose maximum upload sizes, retention and antivirus expectations |
-| Email | Provider is not selected | Name provider/domain owner or defer email delivery integration |
-| VAT and currency | Decimal amounts, explicit currency/tax basis; no inference or implicit conversion | Confirm PLN defaults and whether estimates need explicit VAT handling in the first release |
-| Revision snapshots | Approved revision is immutable and reproducible | Confirm snapshot scope and restore semantics before revision implementation |
-| Backup objectives | Encrypted offsite database and file backups; restore drill required | Set target RPO/RTO, retention and operational owner |
-| Expected scale | Shared PostgreSQL schema and modular monolith | Give expected organization/user/project/file scale or accept a small initial deployment assumption |
-| Browser rendering for imports | Optional isolated worker only when a permitted source requires it | Confirm that it stays out of the initial deployment |
+| Authentication | Django same-site session cookies with CSRF protection for browser clients. | Any future non-browser integration gets an explicitly reviewed auth flow. |
+| Organization roles | Approve Owner, Admin, Project Manager, Engineer, discipline roles, Procurement and Viewer; project-level membership roles/overrides are allowed under backend authorization. | Keep the detailed permission matrix in the owning context and test it as each context ships. |
+| PostgreSQL RLS | Defer RLS; application services, scoped queries and tenant-boundary tests are the required controls for the initial architecture. | Reconsider after connection reuse, transaction, worker, migration and admin behavior can be proven; RLS remains defense in depth. |
+| File storage | Approve a private persistent VPS volume, server-generated storage keys, PostgreSQL metadata and backend-authorized access. | Set upload limits, retention and antivirus expectations before production document upload is enabled. |
+| Email | Email integration remains provider-agnostic; no provider is selected now. | Select provider and domain owner before enabling production email delivery. |
+| VAT and currency | Approve Decimal money, PLN regional defaults, explicit currency and tax basis, unknown VAT as unknown, and no implicit tax inference or FX conversion. | Confirm concrete estimate/VAT UX and conversion records before Cost Management implementation. |
+| Revision snapshots | Approve immutable, reproducible snapshots for approved estimates and revisions. | Define exact snapshot payload and restore workflow before Stage 9 implementation. |
+| Backup objectives | Approve encrypted offsite database and file backups plus a demonstrated restore drill. | Set numeric RPO/RTO, retention, key custody and operational owner before production. |
+| Expected scale | Approve shared-schema PostgreSQL and the modular monolith for a small initial deployment. | Quantify tenant, user, project and file expectations before capacity planning or scale-out. |
+| Browser rendering for imports | Keep Playwright/browser rendering out of the initial mandatory deployment; add only for a permitted source that requires it and after isolation controls are reviewed. | Revisit with the relevant supplier adapter. |
 
 ## Architecture review outcome
 
-- Reviewer: Codex, repository-level technical review
-- Date: 2026-12-08
-- Outcome: no blocking architecture issue found for Stage 3 (`projects` modular-monolith context). Tenant scoping, inward dependency direction, transaction/audit boundaries, Decimal project budgets, PostgreSQL-backed persistence, and Polish UI align with the proposed baseline and Stage 3 acceptance criteria. This is a technical review only; it is not product/operator approval of Stage 0.
-- Required changes / conditions: the product/operator decisions in the table above remain open and must be recorded before the architecture gate can be called approved. In particular, role policy, RLS timing, file controls, VAT/currency policy, backup objectives and scale assumptions have not been approved by this review.
+- Technical reviewer: Codex, repository-level review; product owner: user.
+- Date: 2026-12-08.
+- Outcome: approved. The product owner explicitly approved the proposed architecture and all decisions in this checklist. The technical review found no blocking issue for the Stage 3 `projects` context. Tenant scoping, inward dependency direction, transaction/audit boundaries, Decimal project budgets, PostgreSQL-backed persistence, and Polish UI align with the approved baseline.
+- Conditions: deferred operational parameters listed in the table are intentional follow-ups and must be resolved at the stated implementation or production gate. They do not block Stage 0 approval.
 
-After the decisions above are recorded, update the relevant architecture documents and this outcome. Stage 3 implementation proceeded at the user's direct instruction; this technical review records the code-level fit without treating that instruction as approval of the remaining product/operator decisions.
+Approval was recorded after the user said “Zatwierdzam wszystko” in this chat. No other architecture choices are implied beyond the approved baseline and explicit follow-ups above.

@@ -1,6 +1,6 @@
 # MachineCore — DDD domain model
 
-Status: proposed Stage 0 model pending review. Names below are concepts, not implemented Django models.
+Status: Stage 0 domain model approved on 2026-12-08. Names below are concepts unless explicitly documented as implemented Django models.
 
 ## Bounded contexts
 
