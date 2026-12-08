@@ -1,12 +1,12 @@
 # MachineCore — implementation stages and acceptance criteria
 
-Plan derived from `MEMS_MASTER_SPECIFICATION_v1.2.md`. Stage 0 was reviewed before business implementation began. Each implementation task uses a separate branch, focused commit, applicable checks and updated docs.
+Plan derived from `MEMS_MASTER_SPECIFICATION_v1.2.md`. The Stage 0 architecture documents are present, but this repository does not record an explicit approval; the review gate therefore remains open. Stage 1 and Stage 2 code already exist, but no further business feature implementation should begin until the gate is recorded as approved. Each implementation task uses a separate branch, focused commit, applicable checks and updated docs.
 
-## Stage 0 — Architecture and documentation (current)
+## Stage 0 — Architecture and documentation (review pending)
 
 Deliver C4 context/container diagrams, conceptual PostgreSQL ERD, DDD model and context boundaries, tenant/access/session model, price import and SSRF design, repository and operations plans, contributor instructions and acceptance sequence.
 
-**Acceptance:** all requested architecture documents exist; key choices include rationale and alternatives; unresolved operator/product decisions are named; no business feature code is started; architecture is reviewed and approved before Stage 1.
+**Acceptance:** all requested architecture documents exist; key choices include rationale and alternatives; unresolved operator/product decisions are named; architecture is reviewed and approved before additional business feature work. Stage 1 and Stage 2 have already been implemented; this records repository history, not approval of the architecture gate.
 
 ## Stage 1 — Technical foundation
 
@@ -72,4 +72,4 @@ Security review, backup/restore drills, Hostinger deployment, TLS, monitoring, o
 
 ## Review gate and unresolved choices
 
-Before Stage 1: review this architecture and approve or revise the proposed session model, role matrix, RLS decision, file retention/limits, mail provider, cost/VAT policy, revision snapshot strategy, backup RPO/RTO and anticipated tenant/volume scale. Approval is required by the master specification; architecture work does not constitute that approval.
+Before additional business feature work: review the architecture checklist in `docs/ARCHITECTURE_REVIEW.md` and approve or revise the proposed session model, role matrix, RLS decision, file retention/limits, mail provider, cost/VAT policy, revision snapshot strategy, backup RPO/RTO and anticipated tenant/volume scale. Approval is required by the master specification; architecture work does not constitute that approval.
