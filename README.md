@@ -35,6 +35,10 @@ MachineCore/
 
 This is the target layout, not a claim that the application stack exists. Stage 1 starts only after the Stage 0 architecture review and approval described in `docs/IMPLEMENTATION_PLAN.md`.
 
+## Local development
+
+Copy `.env.example` to `.env`, then run `docker compose up --build`. In another terminal, apply the initial schema with `docker compose exec backend python manage.py migrate`. The frontend is available at `http://localhost:3000`; the backend API status endpoint is `http://localhost:8001/api/v1/status` by default (override with `MACHINECORE_BACKEND_PORT`). The database is reachable only inside the Compose network. If frontend dependencies change while the named development volume exists, recreate it with `docker compose down -v` before starting again.
+
 ## Status
 
-Architecture proposal in review. See the master specification for scope and requirements.
+Architecture proposal has been accepted for implementation. Stage 1 technical foundation is in progress on its dedicated branch. See the master specification for scope and requirements.

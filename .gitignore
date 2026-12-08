@@ -11,6 +11,10 @@
 /frontend/.next/
 /frontend/node_modules/
 /backend/.venv/
+/.venv/
+/.pnpm-store/
+frontend/tsconfig.tsbuildinfo
+*.sqlite3
 venv/
 __pycache__/
 *.py[cod]
