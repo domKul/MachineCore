@@ -1,6 +1,6 @@
 # MachineCore — PostgreSQL schema proposal
 
-Status: conceptual ERD for review. It is not a migration plan. Use UUID primary keys for externally referenced business records; all tenant-owned records carry `organization_id` even where ownership is derivable. Exact column types, deletion policies and indexes are implementation-stage decisions based on access patterns.
+Status: conceptual ERD with the Stage 2 identity foundation implemented. The organization, membership, invitation, email-verification, and audit entities described below are now backed by Django migrations. Remaining entities are still a design baseline. Use UUID primary keys for externally referenced business records; all tenant-owned records carry `organization_id` even where ownership is derivable.
 
 ## ERD
 
@@ -50,6 +50,8 @@ erDiagram
 - `OrganizationInvitation`: organization, normalized email, role, token hash, expiry, revoked/accepted timestamps, issuer. Unique active invitation policy must account for revocation/expiry.
 - `ProjectMembership`: `(project_id, user_id)` unique with project-scoped role/permission overrides; organization consistency validated.
 - `AuditLog`: organization, actor nullable for system actions, action, target type/id, timestamp, safe JSON metadata. Append-only application policy.
+
+Stage 2 implementation notes: `Organization`, `OrganizationMembership`, and `OrganizationInvitation` use UUID primary keys. Membership is unique per organization/user and indexed by organization, active state, and role. Invitations store only a SHA-256 token hash and enforce one pending invitation per organization/email. `EmailVerificationToken` stores a hash and expiry. `AuditLog` blocks row updates/deletes through its model API.
 
 ### Projects, structure, catalog
 

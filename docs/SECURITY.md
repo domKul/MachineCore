@@ -4,6 +4,8 @@ Status: baseline design; implementation must be threat-modelled and verified bef
 
 ## Identity, sessions, and API authorization
 
+Stage 2 implements the custom email user, Argon2-first password hashing, verified-email authentication, same-origin Django sessions with CSRF protection, neutral login/reset responses, scoped throttling, hashed single-use invitations, and backend organization role checks. Session organization context and membership are revalidated on each request. The default local email backend prints messages to the backend console; production email transport and deployment security settings must be configured before production use.
+
 - Use a custom Django `AbstractUser` model from the initial schema, email login, Argon2 password hashing, verified email and secure password reset/invitation flows.
 - Prefer same-site Django sessions: `HttpOnly`, `Secure` in production, deliberate `SameSite`, session rotation after authentication/privilege changes, expiry and server-side invalidation.
 - Protect unsafe browser requests with Django CSRF middleware and a same-origin frontend/API deployment. CORS is deny-by-default; allow only configured origins if separation requires it.

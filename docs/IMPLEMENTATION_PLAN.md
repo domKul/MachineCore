@@ -1,6 +1,6 @@
 # MachineCore — implementation stages and acceptance criteria
 
-Plan derived from `MEMS_MASTER_SPECIFICATION_v1.2.md`. Stage 0 must be reviewed before business implementation begins. Each implementation task should use a separate branch, focused commit, applicable checks and updated docs.
+Plan derived from `MEMS_MASTER_SPECIFICATION_v1.2.md`. Stage 0 was reviewed before business implementation began. Each implementation task uses a separate branch, focused commit, applicable checks and updated docs.
 
 ## Stage 0 — Architecture and documentation (current)
 
@@ -14,11 +14,13 @@ Repository layout, Next.js frontend, Django backend, custom user model before fi
 
 **Acceptance:** clean local setup from documentation; pinned compatible dependencies; migrations apply on PostgreSQL; frontend/backend images build; secrets absent from Git; CI checks the protected branch; no production deployment configured by default.
 
-## Stage 2 — Organizations and identity
+## Stage 2 — Organizations and identity (implemented)
 
 Organization, User, membership, invitations, login/session, roles/permissions, audit and tenant isolation.
 
 **Acceptance:** public signup disabled; invite token hashed, single use, expiring/revocable; email identity enforced; active org switch is server validated; API/file/job tenant boundary tests cover two organizations; roles enforced in backend.
+
+**Delivery:** implemented on `identity/stage-2`. Backend tests exercise verified-email login, two-organization authorization boundaries, invite hashing/acceptance/revocation, last-owner protection, audit append-only behavior and the absence of public signup. Tenant authorization for project records, files, and background jobs is added alongside those later stages.
 
 ## Stage 3 — Projects and machine structure
 

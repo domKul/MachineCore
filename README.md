@@ -1,6 +1,6 @@
 # MachineCore
 
-MachineCore is a Polish-first engineering management system for industrial machinery. The current repository contains the approved product specification and Stage 0 architecture proposal; business functionality has not yet been implemented.
+MachineCore is a Polish-first engineering management system for industrial machinery. The repository contains the approved product specification and architecture, plus the Stage 1 technical foundation and Stage 2 identity and organization foundation.
 
 ## Project documents
 
@@ -37,8 +37,8 @@ This is the target layout, not a claim that the application stack exists. Stage 
 
 ## Local development
 
-Copy `.env.example` to `.env`, then run `docker compose up --build`. In another terminal, apply the initial schema with `docker compose exec backend python manage.py migrate`. The frontend is available at `http://localhost:3000`; the backend API status endpoint is `http://localhost:8001/api/v1/status` by default (override with `MACHINECORE_BACKEND_PORT`). The database is reachable only inside the Compose network. If frontend dependencies change while the named development volume exists, recreate it with `docker compose down -v` before starting again.
+Copy `.env.example` to `.env`, then run `docker compose up --build`. Apply schema updates with `docker compose exec backend python manage.py migrate`. The frontend is available at `http://localhost:3000`; backend readiness and liveness are at `http://localhost:8001/healthz/ready` and `/healthz/live` by default (override with `MACHINECORE_BACKEND_PORT`). The database is reachable only inside the Compose network. To create the first platform administrator, run `docker compose exec backend python manage.py createsuperuser`; after login, the administrator can create the first organization. Public signup is disabled; new users join by invitation.
 
 ## Status
 
-Architecture proposal has been accepted for implementation. Stage 1 technical foundation is in progress on its dedicated branch. See the master specification for scope and requirements.
+Stage 0 architecture and Stage 1 technical foundation are complete. Stage 2 identity includes verified-email login, Django session authentication, organization membership and switching, role-managed invitations, password recovery, and audit events. See the master specification and implementation plan for subsequent scope.
