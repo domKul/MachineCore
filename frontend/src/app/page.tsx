@@ -73,7 +73,7 @@ export default function Home() {
         setInvitations([]);
       }
     } catch (caught) {
-      if (caught instanceof ApiError && caught.status === 401) {
+      if (caught instanceof ApiError && [401, 403].includes(caught.status)) {
         router.replace("/login");
         return;
       }
