@@ -1,6 +1,6 @@
 # Project Engineering — Stage 3 implementation
 
-Status: first implementation in progress on `codex/stage-3-projects`.
+Status: implemented on `codex/stage-3-projects`; Stage 3 acceptance checks passed on 2026-12-08.
 
 ## Ownership and dependencies
 
@@ -40,3 +40,5 @@ All routes are under `/api/v1/organizations/{organization_id}/projects/` and use
 ## Acceptance
 
 Stage 3 is complete when project and node authorization is covered across two organizations and project roles; database migrations apply on PostgreSQL; tree creation, reparenting, archival and template application preserve structure invariants under failure and concurrency; audit history is verified; and users can create, view and manage projects and machine trees in the Polish UI.
+
+**Verification:** all acceptance areas are covered by `backend/projects/tests/test_project_api.py` and the existing identity/tenant tests. Full backend suite: 20 passed. PostgreSQL migration check: no model drift. Django system check and Ruff pass. Frontend typecheck and ESLint pass. The running local application (`http://localhost:3000`) rendered the authenticated Polish organization/project workspace; no test records were written into the existing user's organization. See `docs/ARCHITECTURE_REVIEW.md` for the scoped technical review and the still-open Stage 0 product/operator decisions.

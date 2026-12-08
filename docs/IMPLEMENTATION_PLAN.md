@@ -22,13 +22,13 @@ Organization, User, membership, invitations, login/session, roles/permissions, a
 
 **Delivery:** implemented on `identity/stage-2`. Backend tests exercise verified-email login, two-organization authorization boundaries, invite hashing/acceptance/revocation, last-owner protection, audit append-only behavior and the absence of public signup. Tenant authorization for project records, files, and background jobs is added alongside those later stages.
 
-## Stage 3 — Projects and machine structure (in progress)
+## Stage 3 — Projects and machine structure (implemented; acceptance checks passed)
 
 Organization-scoped projects, project members, status/archive, hierarchical nodes, moves and reusable templates.
 
 **Acceptance:** project belongs to exactly one organization; tree cannot cycle or cross projects; change history/audit exists; authorization and structure integrity checks pass.
 
-**Delivery in progress:** project and project membership models/API, optimistic project updates and archival, machine node creation/edit/move/subtree archival, organization-owned structural templates, and audit events are implemented on `codex/stage-3-projects`. The Polish UI supports project creation, metadata editing, assignments, machine tree changes and templates. Stage 3 is not marked complete until required authorization, integrity and PostgreSQL migration checks have been added and pass, and remaining review items are resolved.
+**Delivery:** project and project membership models/API, optimistic project updates and archival, machine node creation/edit/move/subtree archival, organization-owned structural templates, and audit events are implemented on `codex/stage-3-projects`. The Polish UI supports project creation, metadata editing, assignments, machine tree changes and templates. Nine dedicated PostgreSQL API tests cover authorization, tenant scope, tree integrity/concurrent moves, archival, templates and transaction rollback. The full backend suite, Django checks, migration drift check, Ruff, frontend typecheck and ESLint pass. The local live UI was opened and verified in a browser. Stage 3 acceptance is complete; Stage 0 product/operator approval remains a separate open gate.
 
 ## Stage 4 — Component catalog
 

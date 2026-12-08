@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
@@ -143,7 +145,7 @@ class MachineNodeCreateSerializer(serializers.Serializer):
         max_length=100, required=False, allow_blank=True, default=""
     )
     quantity = serializers.DecimalField(
-        max_digits=16, decimal_places=4, min_value=0, default="1.0000"
+        max_digits=16, decimal_places=4, min_value=0, default=Decimal("1.0000")
     )
     unit = serializers.CharField(max_length=32, required=False, allow_blank=True, default="")
     sort_order = serializers.IntegerField(min_value=0, default=0)

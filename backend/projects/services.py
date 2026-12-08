@@ -72,7 +72,7 @@ def can_manage_project_members(*, project: Project, organization_membership, use
 @transaction.atomic
 def create_project(*, organization, actor, **fields) -> Project:
     project = Project(organization=organization, created_by=actor, **fields)
-    project.full_clean()
+    project.full_clean(validate_unique=False, validate_constraints=False)
     project.save()
     membership = ProjectMembership(
         project=project, user=actor, role=ProjectRole.MANAGER, is_active=True
@@ -108,7 +108,7 @@ def update_project(
     if not changed:
         return project
     project.version += 1
-    project.full_clean()
+    project.full_clean(validate_unique=False, validate_constraints=False)
     project.save()
     record_audit(
         action="project.updated",

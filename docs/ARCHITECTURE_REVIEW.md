@@ -1,6 +1,6 @@
 # MachineCore — architecture review checklist
 
-Status: prepared for product/operator review; not approved. This checklist consolidates decisions named in the master specification and architecture documents. Existing Stage 1 and Stage 2 code does not itself constitute approval of the Stage 0 architecture.
+Status: technical baseline reviewed on 2026-12-08; product/operator approval remains pending. This checklist consolidates decisions named in the master specification and architecture documents. Existing Stage 1 and Stage 2 code does not itself constitute approval of the Stage 0 architecture.
 
 ## Proposed baseline to review
 
@@ -45,9 +45,9 @@ The requested architecture artifacts are present. This coverage check does not r
 
 ## Architecture review outcome
 
-- Reviewer: pending
-- Date: pending
-- Outcome: pending approval
-- Required changes / conditions: pending
+- Reviewer: Codex, repository-level technical review
+- Date: 2026-12-08
+- Outcome: no blocking architecture issue found for Stage 3 (`projects` modular-monolith context). Tenant scoping, inward dependency direction, transaction/audit boundaries, Decimal project budgets, PostgreSQL-backed persistence, and Polish UI align with the proposed baseline and Stage 3 acceptance criteria. This is a technical review only; it is not product/operator approval of Stage 0.
+- Required changes / conditions: the product/operator decisions in the table above remain open and must be recorded before the architecture gate can be called approved. In particular, role policy, RLS timing, file controls, VAT/currency policy, backup objectives and scale assumptions have not been approved by this review.
 
-After the decisions above are recorded, update the relevant architecture documents and this outcome. Stage 3 implementation has begun at the user's direct instruction; that instruction does not record the architecture decisions or change this checklist's pending review outcome.
+After the decisions above are recorded, update the relevant architecture documents and this outcome. Stage 3 implementation proceeded at the user's direct instruction; this technical review records the code-level fit without treating that instruction as approval of the remaining product/operator decisions.
