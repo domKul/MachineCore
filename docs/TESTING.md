@@ -1,6 +1,6 @@
 # MachineCore — test and quality strategy
 
-This document defines planned checks; no test suite is being introduced or run as part of this architecture-only change.
+This document defines the test strategy and quality checks used as implementation stages are delivered.
 
 ## Test layers
 

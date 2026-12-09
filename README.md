@@ -15,6 +15,8 @@ MachineCore is a Polish-first engineering management system for industrial machi
 - [Coding standards](docs/CODING_STANDARDS.md)
 - [Deployment, CI/CD and recovery](docs/DEPLOYMENT.md)
 - [Implementation plan and acceptance criteria](docs/IMPLEMENTATION_PLAN.md)
+- [Architecture review checklist](docs/ARCHITECTURE_REVIEW.md)
+- [Project Engineering](docs/PROJECTS.md)
 
 ## Repository layout
 

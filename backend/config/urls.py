@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.db import connections
 from django.http import JsonResponse
-from django.urls import path
+from django.urls import include, path
 from django.views.decorators.http import require_GET
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
@@ -33,4 +33,7 @@ urlpatterns = [
     path("healthz/live", live_health, name="health-live"),
     path("healthz/ready", ready_health, name="health-ready"),
     path("api/v1/status", api_status, name="api-status"),
+    path("api/v1/", include("identity.urls")),
+    path("api/v1/organizations/<uuid:organization_id>/projects/", include("projects.urls")),
+    path("api/v1/organizations/<uuid:organization_id>/catalog/", include("component_catalog.urls")),
 ]

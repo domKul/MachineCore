@@ -1,6 +1,6 @@
 # MachineCore — PostgreSQL schema proposal
 
-Status: conceptual ERD for review. It is not a migration plan. Use UUID primary keys for externally referenced business records; all tenant-owned records carry `organization_id` even where ownership is derivable. Exact column types, deletion policies and indexes are implementation-stage decisions based on access patterns.
+Status: conceptual ERD with the Stage 2 identity foundation and the initial Stage 3 Project Engineering models implemented. Organization, membership, invitation, email-verification, audit, project, project membership, machine node, and node template records are backed by Django migrations. Later bounded contexts remain a design baseline. Use UUID primary keys for externally referenced business records; all tenant-owned records carry `organization_id` even where ownership is derivable.
 
 ## ERD
 
@@ -51,12 +51,17 @@ erDiagram
 - `ProjectMembership`: `(project_id, user_id)` unique with project-scoped role/permission overrides; organization consistency validated.
 - `AuditLog`: organization, actor nullable for system actions, action, target type/id, timestamp, safe JSON metadata. Append-only application policy.
 
+Stage 2 implementation notes: `Organization`, `OrganizationMembership`, and `OrganizationInvitation` use UUID primary keys. Membership is unique per organization/user and indexed by organization, active state, and role. Invitations store only a SHA-256 token hash and enforce one pending invitation per organization/email. `EmailVerificationToken` stores a hash and expiry. `AuditLog` blocks row updates/deletes through its model API.
+
+Stage 3 implementation notes: projects are unique by `(organization_id, code)` and carry a version for optimistic updates. Project membership is unique by `(project_id, user_id)`. Machine nodes carry organization and project IDs; parent and target project relationships are checked in application services, and moves lock the project and reject cycles. Node templates are organization-owned validated snapshots capped at 1,000 nodes and 128 levels. Audit events record project, membership, node and template mutations.
+
 ### Projects, structure, catalog
 
 - `Project`: organization, code, name, description, customer metadata, status, dates, budget/currency, archive state, optimistic version.
 - `MachineNode` (logical `MachineModule`): organization, project, nullable parent node, kind, name, tag, quantity/unit, sort order, archive state. Parent must share tenant and project; enforce tree cycle prevention in application, with PostgreSQL closure table only if query scale requires it.
 - `Component`: platform-global reference identity and shared facts; never store organization-private offers here.
-- `OrganizationComponent`: tenant-specific extension/curation, optional reference component, private notes/spec overrides; unique `(organization_id, normalized_manufacturer, normalized_mpn)` when identifiers exist.
+- `Manufacturer`, `ComponentCategory`, `Unit`: platform-global reference lists maintained by platform staff.
+- `OrganizationComponent`: tenant-specific extension/curation, optional reference component, private notes/spec overrides and HTTPS document links; unique `(organization_id, normalized_manufacturer, normalized_mpn)` when MPN exists. Manufacturer and MPN are trimmed and case-folded for identity; archived records retain their identity reservation.
 - `ProjectComponent`: organization, project, node, component reference, quantity/unit, tag and project-level technical fields. Historical cost data belongs to estimate/revision snapshot, not mutable catalog.
 
 ### Procurement and pricing
@@ -84,6 +89,7 @@ erDiagram
 - Use composite foreign keys or equivalent application/database checks so `(organization_id, project_id)` and referenced parent/component/offer relationships cannot cross tenants. Django does not model every composite FK ergonomically; decide whether to add PostgreSQL constraints using migrations.
 - Unique constraints include organization scope where the value is private. Global reference rows have intentionally global uniqueness only where semantically correct.
 - Use `PROTECT`/restricted deletion for financial snapshots, approved revisions, documents, and referenced catalog facts. Prefer archive/status transitions for business records.
+- Stage 4 document links are metadata only; binary uploads and persistent document storage remain in Stage 8.
 - Monetary values use `NUMERIC`, never floating point. Persist currency code and tax basis alongside amounts.
 - Use UTC timestamps at rest; present using organization/user timezone.
 - Every FK used for tenant filters, lists, and history queries needs a deliberate index review.
