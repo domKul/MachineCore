@@ -1,3 +1,7 @@
+from urllib.parse import urlsplit
+
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import URLValidator
 from rest_framework import serializers
 
 from component_catalog.models import Component, ComponentCategory, Manufacturer, OrganizationComponent, Unit
@@ -33,6 +37,8 @@ class ComponentSerializer(serializers.ModelSerializer):
 
 class OrganizationComponentSerializer(serializers.ModelSerializer):
     reference_component = serializers.PrimaryKeyRelatedField(queryset=Component.objects.all(), required=False, allow_null=True)
+    technical_parameters = serializers.JSONField(required=False)
+    document_links = serializers.JSONField(required=False)
 
     class Meta:
         model = OrganizationComponent
@@ -40,21 +46,43 @@ class OrganizationComponentSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "archived_at", "created_at", "updated_at"]
 
     def validate(self, attrs):
+        if self.instance and not attrs:
+            raise serializers.ValidationError("Podaj co najmniej jedno pole do zmiany.")
         for field in ("name", "manufacturer_name", "manufacturer_part_number", "category_name", "unit_symbol", "private_notes"):
             if field in attrs and isinstance(attrs[field], str):
                 attrs[field] = attrs[field].strip()
         if "name" in attrs and not attrs["name"]:
             raise serializers.ValidationError({"name": "Nazwa komponentu jest wymagana."})
-        params = attrs.get("technical_parameters", {})
-        if not isinstance(params, dict):
+        if "technical_parameters" in attrs and not isinstance(attrs["technical_parameters"], dict):
             raise serializers.ValidationError({"technical_parameters": "Parametry muszą być obiektem JSON."})
-        links = attrs.get("document_links", [])
-        if not isinstance(links, list) or len(links) > 20:
-            raise serializers.ValidationError({"document_links": "Podaj maksymalnie 20 linków do dokumentacji."})
-        validated_links = []
-        for link in links:
-            if not isinstance(link, dict) or set(link) - {"title", "url"} or not isinstance(link.get("title"), str) or not isinstance(link.get("url"), str) or not link["url"].startswith("https://"):
-                raise serializers.ValidationError({"document_links": "Każdy wpis wymaga nazwy i bezpiecznego adresu HTTPS."})
-            validated_links.append({"title": link["title"].strip()[:120], "url": link["url"][:500]})
-        attrs["document_links"] = validated_links
+        if "document_links" in attrs:
+            links = attrs["document_links"]
+            if not isinstance(links, list) or len(links) > 20:
+                raise serializers.ValidationError({"document_links": "Podaj maksymalnie 20 linków do dokumentacji."})
+            validated_links = []
+            for link in links:
+                if (
+                    not isinstance(link, dict)
+                    or set(link) - {"title", "url"}
+                    or not isinstance(link.get("title"), str)
+                    or not isinstance(link.get("url"), str)
+                ):
+                    raise serializers.ValidationError({"document_links": "Każdy wpis wymaga nazwy i bezpiecznego adresu HTTPS."})
+                title = link["title"].strip()
+                url = link["url"].strip()
+                try:
+                    parsed_url = urlsplit(url)
+                    URLValidator(schemes=["https"])(url)
+                except (DjangoValidationError, ValueError) as exc:
+                    raise serializers.ValidationError({"document_links": "Każdy wpis wymaga poprawnego adresu HTTPS."}) from exc
+                if (
+                    not title
+                    or len(title) > 120
+                    or len(url) > 500
+                    or parsed_url.username
+                    or parsed_url.password
+                ):
+                    raise serializers.ValidationError({"document_links": "Nazwa musi mieć do 120 znaków, a adres HTTPS do 500 znaków bez danych logowania."})
+                validated_links.append({"title": title, "url": url})
+            attrs["document_links"] = validated_links
         return attrs

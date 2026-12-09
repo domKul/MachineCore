@@ -36,7 +36,7 @@ Global reference and organization-private components, manufacturers, categories,
 
 **Acceptance:** private data remains tenant scoped; duplicate identity policy is explicit; component reuse does not merge project quantities or historical project data.
 
-**Current work:** a dedicated `component_catalog` context, organization-scoped catalog API, platform-managed global reference data, private catalog UI, normalized manufacturer/MPN uniqueness, audit events and HTTPS document-link metadata are being implemented on `codex/stage-4-component-catalog`. Binary document storage remains in Stage 8. Stage 4 is not complete until PostgreSQL migration and listed backend/frontend checks have been run and recorded.
+**Current work:** a dedicated `component_catalog` context, organization-scoped catalog API, platform-managed global reference data, private catalog UI with search/create/edit/archive, normalized manufacturer/MPN uniqueness, audit events and validated HTTPS document-link metadata are implemented on `codex/stage-4-component-catalog`. Migration `component_catalog.0001_initial` is applied to local PostgreSQL. Binary document storage remains in Stage 8. Stage 4 is not complete until the backend and frontend acceptance checks have been run and recorded.
 
 ## Stage 5 — Suppliers and price import
 

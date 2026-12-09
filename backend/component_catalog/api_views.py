@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError
+from django.db.models import Q
 from django.http import Http404
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -21,8 +22,18 @@ class CatalogView(APIView):
         shared = Component.objects.select_related("manufacturer", "category", "unit")
         private = OrganizationComponent.objects.filter(organization=request.active_organization, archived_at__isnull=True)
         if query:
-            shared = shared.filter(name__icontains=query) | shared.filter(manufacturer_part_number__icontains=query)
-            private = private.filter(name__icontains=query) | private.filter(manufacturer_part_number__icontains=query)
+            shared = shared.filter(
+                Q(name__icontains=query)
+                | Q(manufacturer_part_number__icontains=query)
+                | Q(manufacturer__name__icontains=query)
+                | Q(category__name__icontains=query)
+            )
+            private = private.filter(
+                Q(name__icontains=query)
+                | Q(manufacturer_part_number__icontains=query)
+                | Q(manufacturer_name__icontains=query)
+                | Q(category_name__icontains=query)
+            )
         return Response({"manufacturers": ManufacturerSerializer(Manufacturer.objects.all(), many=True).data,
                          "categories": CategorySerializer(ComponentCategory.objects.all(), many=True).data,
                          "units": UnitSerializer(Unit.objects.all(), many=True).data,

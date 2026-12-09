@@ -22,8 +22,10 @@ def create_organization_component(*, organization, actor, values):
                 for part in reference_field.split("__"):
                     value = getattr(value, part)
                 values[field] = value
-        values.setdefault("technical_parameters", reference.technical_parameters)
-        values.setdefault("product_url", reference.product_url)
+        if not values.get("technical_parameters"):
+            values["technical_parameters"] = reference.technical_parameters
+        if not values.get("product_url"):
+            values["product_url"] = reference.product_url
     values["normalized_manufacturer"] = values.get("manufacturer_name", "").casefold().strip()
     values["normalized_mpn"] = values.get("manufacturer_part_number", "").casefold().strip()
     item = OrganizationComponent.objects.create(organization=organization, **values)

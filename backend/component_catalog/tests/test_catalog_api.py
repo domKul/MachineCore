@@ -58,7 +58,16 @@ def test_catalog_is_tenant_scoped_and_component_identity_is_normalized(workspace
     }, format="json")
     assert duplicate.status_code == 409
 
+    update = client.patch(catalog_url(first) + f"{component_id}/", {"description": "Edycja"}, format="json")
+    assert update.status_code == 200
+    assert update.json()["document_links"] == [{"title": "Karta", "url": "https://example.com/datasheet.pdf"}]
+    assert AuditLog.objects.filter(action="catalog.organization_component.updated", organization=first).exists()
+
     assert client.get(catalog_url(first)).json()["components"][0]["id"] == component_id
+    archived = client.post(catalog_url(first) + f"{component_id}/archive/", {}, format="json")
+    assert archived.status_code == 200
+    assert client.get(catalog_url(first)).json()["components"] == []
+    assert AuditLog.objects.filter(action="catalog.organization_component.archived", organization=first).exists()
     select_organization(client, second)
     assert client.get(catalog_url(second)).json()["components"] == []
     assert client.get(catalog_url(first)).status_code == 403
@@ -85,7 +94,8 @@ def test_viewer_can_read_but_cannot_change_catalog(workspace):
 
 @pytest.mark.django_db
 def test_catalog_rejects_non_https_document_links(workspace):
-    response = workspace["client"].post(catalog_url(workspace["first"]), {
-        "name": "Silnik", "document_links": [{"title": "Lokalny", "url": "http://127.0.0.1/admin"}],
-    }, format="json")
-    assert response.status_code == 400
+    for url in ("http://127.0.0.1/admin", "https://user:pass@example.com/file", "https://"):
+        response = workspace["client"].post(catalog_url(workspace["first"]), {
+            "name": "Silnik", "document_links": [{"title": "Dokument", "url": url}],
+        }, format="json")
+        assert response.status_code == 400
