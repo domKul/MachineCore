@@ -2,7 +2,7 @@
 
 ## Project intent
 
-MachineCore is a Polish-first, multi-tenant engineering management system for industrial machinery. The authoritative product requirements are in `MEMS_MASTER_SPECIFICATION_v1.2.md`; architecture decisions and implementation sequencing are documented under `docs/`.
+MachineCore is a Polish-first, multi-tenant engineering management system for industrial machinery. The authoritative product requirements are in `MEMS_MASTER_SPECIFICATION_v2.0.md`; architecture decisions and implementation sequencing are documented under `docs/`.
 
 ## Working rules
 
