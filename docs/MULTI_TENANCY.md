@@ -1,40 +1,46 @@
-# MachineCore — multi-tenant isolation
+# MachineCore — tenant isolation for v2.0
 
-Status: mandatory design baseline. Shared PostgreSQL database and schema with `organization_id` is the initial tenancy model.
+Status: mandatory design baseline. PostgreSQL uses one shared database and schema with explicit `organization_id` on tenant-owned records.
 
-## Request context
+## Request and use-case context
 
 1. Authenticate a Django session.
-2. Resolve the requested active organization from an explicit route/header/session selection; never treat it as proof of access.
-3. Verify the user has an active membership in an active organization and the required organization role.
-4. Resolve project membership and project-specific restrictions when the operation is project scoped.
-5. Build an immutable request/use-case context containing actor, organization, permissions, correlation id, and optional project. Do not accept client values as already authorized context.
-6. Scope every query and mutation using that context. Recheck ownership on related objects and file references.
+2. Resolve a requested active organization from route/header/session selection. Treat it as a selector only, never proof of access.
+3. Verify active membership in an active organization and the required organization role.
+4. Resolve project membership where project restrictions apply.
+5. Construct a server-trusted context containing actor, organization, permission set, correlation ID and optional project/folder scope.
+6. Pass this context to application use cases and scoped queries. Recheck ownership of each related object and file.
 
-Organization switching is an explicit backend-validated operation. A UI selection is not an authorization boundary. Background jobs persist organization and initiating actor IDs and revalidate the state at execution; they do not reuse request sessions.
+Organization switching is an explicit backend-validated operation. Client-supplied organization, project, folder and object IDs are untrusted selectors. Do not copy a client value into a trusted authorization context.
 
 ## Enforcement layers
 
-- **Database:** non-null tenant keys, tenant-prefixed indexes, scoped uniqueness, referential integrity/composite constraints where practical, transactions for critical changes.
-- **Application:** tenant context required for tenant repositories/query services; mutations check owner IDs of every referenced object; serializers reject or ignore untrusted owner IDs according to endpoint contract.
-- **API:** permission classes for authentication, organization membership, role, project access, and object-level access; consistent 404/403 policy chosen to limit enumeration.
-- **Files and exports:** opaque storage keys never replace authorization. Resolve metadata under tenant scope and authorize before streaming/exporting.
-- **Jobs:** include tenant context and use tenant-scoped service entry points; do not allow tasks with only raw object UUIDs.
-- **Audit:** record cross-tenant access denials and high-risk administrative actions without leaking secrets.
+- **Database:** non-null tenant IDs, scoped uniqueness, foreign keys, tenant-prefixed indexes and transactions. Add composite constraints where the relationship can be expressed safely.
+- **Application:** use cases require an authorization context for tenant writes; referenced records must match the same organization/project/folder.
+- **API:** permission classes enforce authentication, organization membership, role, project access and object access. Pick a consistent 404/403 policy to limit enumeration.
+- **Files and exports:** opaque storage keys do not grant access. Load metadata in tenant scope and authorize before streaming or export.
+- **AI jobs:** persist organization, project, folder, requester and item IDs. Worker reloads rows and revalidates current access/state; it never trusts raw UUIDs alone or reuses a browser session.
+- **Audit:** record role changes, invitations, access denials and high-risk changes without leaking secret values or page content.
 
-## Row Level Security decision
+## Role and project scope proposal
 
-RLS is a possible defense-in-depth layer, not a substitute for application checks. Defer activation until tested with Django connection reuse, atomic transactions, Celery task context, migrations, admin access, health checks, and connection pooling. If adopted, use transaction-local tenant variables, enforce `SET LOCAL` within every tenant transaction, use a non-owner application DB role without `BYPASSRLS`, and verify behavior under pooled connections. Any missing context must fail closed. Keep platform-wide/global reference access explicitly separate.
+The role matrix is not yet approved. Proposed organization roles are owner, administrator, project manager, editor and observer; platform administrator is a separate platform capability with no default customer-data access. Owners/admins manage company and members. Project managers manage assigned project metadata/folders and content. Editors change content in assigned projects but do not manage members or project structure. Observers read only. Owner/admin retain company-wide project access. The detailed action matrix and questions about project membership are in `ARCHITECTURE_REVIEW.md`.
+
+An organization role sets maximum capability. Project membership may narrow which projects are visible/editable but cannot grant a capability the organization role lacks. Whether projects default to visible to all organization members or require explicit assignment remains an approval choice.
+
+## PostgreSQL Row Level Security
+
+RLS is a possible defense-in-depth layer, not a substitute for application checks. Defer activation until transaction scope, connection reuse, migrations, admin access and worker context have been demonstrated. If adopted, use transaction-local tenant variables, `SET LOCAL` in every tenant transaction, a non-owner application role without `BYPASSRLS`, and fail closed when context is missing. Keep platform-wide administration explicit and separately audited.
 
 ## Required adversarial scenarios
 
-- Guess another organization's project, component, offer, import job, revision, document, export, and nested child IDs.
-- Change organization selector/header/session to an organization without active membership.
-- Use a valid project UUID from another tenant in create/update/move/attach requests.
-- Reuse a tenant-owned object ID through search, filters, bulk endpoints, pagination, reports, and exports.
-- Download or delete a file using another organization's metadata ID or storage key.
-- Replay an invite after acceptance/revocation/expiry, or accept with a different email/account.
-- Execute delayed/retried Celery tasks after membership revocation or project archival.
-- Test transaction rollback and concurrent changes during invite acceptance, role change, approval, and imports.
+- Guess another organization's project, folder, task, component, folder-component, price history, AI job/result, note, link, file or attachment ID.
+- Switch organization selector to a company without membership; test inactive membership and archived organization/project/folder.
+- Submit a valid foreign project/folder/component/file ID during create, move, attach, price approval or bulk update.
+- Exercise search, filters, pagination, nested relations and export with cross-tenant IDs.
+- Download or delete using another tenant's metadata ID or storage key.
+- Reuse an invitation after acceptance/revocation/expiry or accept with a different email identity.
+- Revoke membership or archive a folder after an AI job is queued but before it is processed/approved.
+- Race price approval with a manual price change and assert stale proposal is rejected.
 
-Responses and logs must not reveal foreign tenant data. Tests should include distinct fixtures for at least two organizations and assert both allowed and denied paths.
+Use at least two organizations with distinct fixtures. Assert both permitted access and denied access; responses and logs must not reveal foreign tenant data.

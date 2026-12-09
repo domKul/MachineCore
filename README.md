@@ -10,7 +10,12 @@ MachineCore is a Polish-first engineering management system for industrial machi
 - [PostgreSQL schema and ERD](docs/DATABASE_SCHEMA.md)
 - [Multi-tenant isolation](docs/MULTI_TENANCY.md)
 - [Security design](docs/SECURITY.md)
-- [Price import architecture](docs/PRICE_IMPORT.md) — legacy design; reconcile with v2.0 before implementing price AI
+- [Legacy price-import note](docs/PRICE_IMPORT.md) — superseded by v2.0
+- [Manual price AI](docs/PRICE_AI.md)
+- [API conventions](docs/API_CONVENTIONS.md)
+- [UX structure](docs/UX.md)
+- [Backup and recovery](docs/BACKUP_RECOVERY.md)
+- [Architecture review and open decisions](docs/ARCHITECTURE_REVIEW.md)
 - [Testing strategy](docs/TESTING.md)
 - [Coding standards](docs/CODING_STANDARDS.md)
 - [Deployment, CI/CD and recovery](docs/DEPLOYMENT.md)
@@ -27,7 +32,21 @@ MachineCore/
   .env.example
   frontend/
   backend/
+  infrastructure/
+    Caddyfile              # production edge, added at Stage 7
   docs/
+    ARCHITECTURE.md
+    DOMAIN_MODEL.md
+    DATABASE_SCHEMA.md
+    MULTI_TENANCY.md
+    SECURITY.md
+    TESTING.md
+    CODING_STANDARDS.md
+    DEPLOYMENT.md
+    API_CONVENTIONS.md
+    BACKUP_RECOVERY.md
+    PRICE_AI.md
+    UX.md
     ADR/
   infrastructure/
   storage/                 # runtime volume only; user files are never committed
@@ -45,4 +64,4 @@ The frontend is available at `http://localhost:3000`; backend readiness and live
 
 ## Status
 
-Stage 1 is the technical foundation. The v2.0 plan is the source of truth for the new product sequence; older implementation documents must be reconciled before their business designs are reused.
+Stage 1 technical foundation is complete. The v2.0 Stage 0 architecture proposal is being reviewed; product feature work waits for its approval. See `docs/IMPLEMENTATION_PLAN.md` and `docs/ARCHITECTURE_REVIEW.md`.

@@ -1,48 +1,42 @@
-# MachineCore — CI/CD, deployment, backup and recovery
+# MachineCore — deployment architecture for v2.0
 
-Status: target plan for Hostinger VPS; production details such as domain, secrets, resource sizes and recovery objectives require operator configuration.
+Status: target plan, not a production configuration. Host, domain, resource size, secrets and recovery objectives require operator decisions. Local `docker-compose.yml` is development only.
 
 ## Repository and CI/CD
 
-- GitHub is the canonical remote. Each task uses its own branch and reviewable commit(s); protect the default branch and require PR plus checks before merge.
-- GitHub Actions should run Python lint/type/unit/integration/API/security checks, frontend lint/type/unit/build/dependency checks, architecture checks, and Docker builds as relevant to the change.
-- Use PostgreSQL service for integration tests. No live supplier-site dependency in CI.
-- Pin action versions and dependencies; use least-privilege workflow permissions; do not expose production secrets to untrusted PRs.
-- Publish immutable image tags by commit SHA. Production deploys only from approved protected-branch/tag artifacts after required checks.
-- Separate build and deploy credentials. Record deployment revision and migration outcome.
+- GitHub is the canonical remote. Use one focused branch per stage, reviewable commits and a pull request before merge.
+- Protect `main` and require CI status checks; the workflow runs on pull requests to `main` and pushes to task branches.
+- CI checks backend lint/Django/migration/tests on PostgreSQL, frontend lint/types/build, Compose validity and Docker builds. Add security and architecture tools as their decisions and test suites are implemented.
+- Use least-privilege workflow permissions. Never expose production secrets to untrusted PRs. Pin application dependencies and review CI action updates.
+- Build immutable release artifacts from approved commits. Production deployment follows required checks and a controlled migration/rollback procedure.
 
-## Compose topology
+## Development and production topology
 
-Production target: Caddy, Next.js frontend, Django/Gunicorn API, PostgreSQL, Redis, Celery worker, Celery Beat, and optionally a separately isolated Playwright worker. Private Docker network; persistent PostgreSQL and document volumes; health checks; structured logs; worker resource limits. Do not publish PostgreSQL or Redis ports publicly.
+Development runs PostgreSQL, Django `runserver` and Next.js through Compose with application ports bound to loopback. Keep the database private to the Compose network. No production service or remote deployment is configured by default.
 
-The current `docker-compose.yml` is local development only and binds application ports to loopback; it must not be used as a production deployment file. Frontend and backend Dockerfiles provide distinct development and production targets. Add the production Compose overlay with Caddy, HTTPS, production networks, secret handling and resource limits during production-readiness work, after domain and VPS settings are known. Run migrations once as an explicit controlled release job after backup/compatibility review, not automatically in every web container startup. Apply expand/contract migrations for changes that span versions.
+Production target on a Linux VPS:
 
-## Release runbook (planned)
+- Caddy public edge for TLS, HTTPS redirect, request/upload limits and routing.
+- Next.js frontend and Django/Gunicorn API on a private Docker network.
+- PostgreSQL with persistent volume and restricted administration access.
+- Private persistent file volume mounted only where needed.
+- Optional Redis and one bounded worker only for manual AI jobs if synchronous API processing is not sufficient. No Celery Beat, scheduled refresh or always-running browser service.
 
-1. Confirm required CI checks pass for the exact release commit.
-2. Review migration SQL/plan, lock and data backfill impact; verify recent database and file backups.
-3. Build and identify immutable images; stage deployment where available.
-4. Put compatible application version in service, run the one-off migration job, inspect output.
-5. Deploy API, worker/Beat and frontend with health checks and smoke checks; watch logs/metrics.
-6. If migration is backward-compatible, roll back application images as needed. For irreversible data transformations, stop and use the documented restore/forward-fix plan; do not assume image rollback reverses data.
+Use separate dev/prod configuration, health checks, resource bounds, structured logs with redaction, and secrets from environment/secret storage. Expose only required HTTP/HTTPS ports; never expose PostgreSQL or Redis to the public internet. Run migrations once as an explicit release action after backup and compatibility review, not at every web container start. Use expand/contract migrations when two application versions may overlap.
 
-## Backup and recovery
+## Release runbook
 
-- Daily PostgreSQL backups and document-volume backups, encrypted and copied off the VPS.
-- Coordinate database and file snapshots using a maintenance/quiesce window or manifest/checkpoint so restored metadata and bytes match.
-- Define retention, encryption-key custody, access control, RPO/RTO and alert owner before production.
-- Monitor backup completion and integrity. Regularly restore into an isolated environment, verify migrations, metadata/file checksums and application access, then record elapsed recovery time.
-- Keep a written incident/restore runbook, including DNS/TLS, secrets, volumes, image revisions and order of service recovery.
-- Redis is transient and can be rebuilt; scheduled/domain job state needed for correctness stays in PostgreSQL.
+1. Confirm required CI checks pass on the exact approved commit.
+2. Review migration plan, lock/backfill impact and rollback/forward-fix path.
+3. Verify current database and file backups and identify immutable images.
+4. Deploy compatible app images, run the one-off migration, inspect output and health checks.
+5. Smoke-check login, organization scope and critical read paths; observe errors, disk and resource usage.
+6. Roll back application images only when schema remains backward compatible. For incompatible or irreversible data changes, stop and use the approved restore/forward-fix plan.
 
-## Hostinger VPS hardening and operations
+## Operations and limits
 
-- Ubuntu security updates, SSH key-only administration, firewall, restricted ports, Docker updates and least-privilege service accounts.
-- Caddy handles HTTPS and renewals; enforce secure headers and request/upload limits.
-- External monitoring for uptime, disk space, volume growth, CPU/memory, queue depth, task failures, database health and backup age.
-- Centralize logs with retention and redaction. Avoid storing secrets, full sensitive URLs or fetched pages.
-- Capacity planning includes PostgreSQL, file volume, Playwright resource bounds, backup space and restore bandwidth.
+Configure monitoring for availability, database health, disk/file-volume growth, CPU/memory, error rate and backup age. If AI worker is enabled, monitor queue delay, stuck jobs, retry rate, API spend and egress denials. Keep logs free of credentials, full sensitive URLs and fetched page bodies. Define alert ownership and retention before production.
 
-## Rollback and recovery limitations
+VPS provider, domain, capacity, SMTP provider, AI model, upload size/quota, antivirus service, and AI request/cost limits remain open decisions. Do not select operational values without measured need and owner approval.
 
-An application image rollback is safe only when schema changes remain backward compatible. Database/file consistency depends on the chosen backup mechanism and coordination procedure. RPO/RTO cannot be promised until measured in restore drills.
+See `BACKUP_RECOVERY.md` for coordinated database/file recovery. Production deployment and migrations are outside Stage 0 and Stage 1.

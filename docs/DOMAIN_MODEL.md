@@ -1,75 +1,83 @@
-# MachineCore — DDD domain model
+# MachineCore — DDD model for v2.0
 
-Status: proposed Stage 0 model pending review. Names below are concepts, not implemented Django models.
+Status: proposed Stage 0 model; review with `docs/ARCHITECTURE_REVIEW.md` before feature implementation. Names describe domain ownership, not a requirement for a heavyweight framework or one Python package per noun.
 
 ## Bounded contexts
 
-| Context | Owns | Main language and invariants |
+| Context | Owns | Core rules |
 |---|---|---|
-| Identity & Access | User identity, sessions, invitations, organization memberships, role grants, audit events | An invitation is single-use, hashed at rest, expires, and grants membership only after identity/email validation. Membership is organization scoped. |
-| Organization | Organization profile, settings, active/archived state | Tenant-scoped work is accessible only through active membership and permission. |
-| Project Engineering | Projects, project membership, machine hierarchy, project component placements, revisions | Each project belongs to one organization. Tree moves preserve parent/child consistency and cannot create cycles. Approved revisions are reproducible snapshots. |
-| Component Catalog | Global reference components and organization-private component records | A catalog identity can be reused; project placement owns its quantity, tag, unit, and historical commercial values. Private data never leaks between organizations. |
-| Procurement & Pricing | Suppliers, supplier offers, price snapshots, import jobs, schedules and extraction outcomes | Offer is distinct from component. Successful observations append immutable snapshots. A failed attempt cannot replace the last valid observation. |
-| Cost Management | Estimates, estimate items, currency/VAT assumptions, budgets and margins | All money uses decimal arithmetic and explicit currency/tax basis. Approval freezes the values and provenance used. |
-| Engineering Disciplines | Electrical cabinets/devices/signals, PLC/I/O and pneumatic devices | Discipline records attach to a project and relevant machine node, use domain-specific identifiers, and follow revision policy. |
-| Documentation | Document metadata, storage keys, links to domain records, access checks | Storage key is generated server side. Download always resolves through organization/project permission checks. |
-| Reporting & Export | Read models, report generation requests and export files | Reports respect active tenant context and permission scope; exported artifacts are treated as documents with access control. |
+| **Accounts & Organizations** | User identity, organizations, memberships, invitations, organization roles, preferences and audit events | Public signup is disabled. Membership and invitation are organization scoped. A verified, active membership is required for tenant work. |
+| **Project Workspace** | Projects, project memberships, folders, tasks, checklist items and shared map positions | A project belongs to one organization. Folders are one level below the project. Progress is derived from active tasks. Map positions belong to the shared project layout. |
+| **Catalog & Costs** | Organization-private catalog components, folder component rows and price history | Catalog data is reusable; each folder row owns its quantity and accepted project price. Catalog changes do not silently alter existing folder prices. |
+| **Files & Notes** | Folder file metadata, task attachments, notes and links | Physical files use server-generated private keys. Every read, write, move and download is authorized through the owning organization/project/folder. |
+| **Price AI** | Manual price-update jobs and per-item proposals | Jobs target one folder and start only on a user action. AI proposes; the backend validates and the user approves before price/history writes. |
 
-AuditLog is a cross-cutting append-only record, owned by Identity & Access/platform security infrastructure. It records actor, organization, action, target type/id, timestamp, and safe metadata; it must not copy secrets or unnecessary personal data.
+Audit is a cross-cutting append-only capability. Accounts & Organizations owns actor and organization identity; each context calls a narrow audit interface for significant actions. Do not copy secrets, page bodies or unnecessary personal data into audit metadata.
 
-## Aggregates and ownership
-
-- **Organization** aggregate: organization profile/settings and lifecycle. Membership records are managed by Identity & Access; organization deletion is not a casual cascade.
-- **Invitation** aggregate: token hash, normalized email, organization, role grant, expiry, revoked/accepted timestamps, issuer. Acceptance is transactional and idempotent only for the already accepted identity; token reuse by another identity is rejected.
-- **Project** aggregate: project status and membership boundary. Machine hierarchy may be a separate aggregate within Project Engineering for bounded edits and large trees. A node has one project, one parent at most, and a stable identity; changing parent validates no cycle and same-project ownership.
-- **Component** aggregate: global reference or organization-owned extension. Catalog facts are not mixed with project quantities or historical quote snapshots.
-- **Supplier Offer** aggregate: organization-owned source URL, supplier, component association, latest known good values, extraction metadata, and offer status. Only a verified successful refresh may change its current observation pointer.
-- **PriceSnapshot**: immutable append-only observation with observed values, fetch timestamp, source-reported timestamp when available, extraction method, and provenance. Corrections create a new record or an explicit correction event; never rewrite history silently.
-- **PriceImportJob** aggregate: organization, requester, normalized URL/domain, state, attempt count, safe result fields, and lifecycle timestamps. Job execution is at-least-once; handlers must be idempotent and final approval is a separate user action.
-- **CostEstimate** aggregate: draft lines may be edited; approved snapshot is immutable and records currency/tax assumptions, selected offer/snapshot, quantities, and totals.
-- **Revision** aggregate: immutable snapshot of the project state designated for that revision, author, timestamp, description, approval state and comparison reference.
-- **Document** aggregate: metadata, generated storage key, checksum, size/type, owner context and links. Binary lifecycle is coordinated with, but not embedded in, database rows.
-
-## Value objects
-
-`Money(amount: Decimal, currency: ISO4217)`, `TaxBasis(net|gross|unknown)`, `VatRate(Decimal | unknown)`, `Quantity(Decimal, unit)`, `ManufacturerPartNumber`, `SupplierSku`, `NormalizedUrl`, `ExtractionMethod`, `PriceObservation`, `RevisionNumber`, `StorageKey`, and `OrganizationId` / `ProjectId` are candidates. Validate at boundaries; do not add wrappers where they obscure simple CRUD without enforcing a rule.
-
-Money comparison requires the same currency, tax basis, and compatible sales unit, or an explicit normalization/conversion record. No implicit FX rate, VAT inference, or unit conversion is allowed.
-
-## Domain events (candidate)
-
-`InvitationCreated`, `InvitationAccepted`, `MembershipDeactivated`, `ProjectCreated`, `MachineNodeMoved`, `RevisionApproved`, `PriceImportRequested`, `PriceImportCompleted`, `SupplierOfferRefreshed`, `CostEstimateApproved`, `DocumentStored`. Events initially coordinate internal work and audit; they do not imply an event-sourced architecture.
-
-## Context mapping and dependencies
+## Context map and permitted dependencies
 
 ```mermaid
 flowchart LR
-  IAM[Identity & Access]
-  ORG[Organization]
-  PROJECT[Project Engineering]
-  CATALOG[Component Catalog]
-  PRICING[Procurement & Pricing]
-  COST[Cost Management]
-  DISC[Engineering Disciplines]
-  DOC[Documentation]
-  REPORT[Reporting & Export]
-  IAM --> ORG
-  IAM --> PROJECT
-  ORG --> PROJECT
-  ORG --> CATALOG
-  ORG --> PRICING
-  PROJECT --> CATALOG
-  PROJECT --> DISC
-  PROJECT --> DOC
-  CATALOG --> PRICING
-  PRICING --> COST
-  PROJECT --> COST
-  DISC --> COST
-  COST --> REPORT
-  PRICING --> REPORT
-  PROJECT --> REPORT
-  DOC --> REPORT
+  ACC[Accounts & Organizations]
+  PRJ[Project Workspace]
+  CAT[Catalog & Costs]
+  FILES[Files & Notes]
+  AI[Price AI]
+  ACC -->|identity and authorization contract| PRJ
+  ACC -->|identity and authorization contract| CAT
+  ACC -->|identity and authorization contract| FILES
+  ACC -->|identity and authorization contract| AI
+  PRJ -->|project/folder identifiers and access check| CAT
+  PRJ -->|project/folder/task identifiers and access check| FILES
+  PRJ -->|selected folder scope| AI
+  CAT -->|folder item and price proposal contract| AI
 ```
 
-Arrows show permitted use of published identifiers/read interfaces, not direct permission to import private ORM models. Identity/tenant authorization is enforced at API and application boundaries; domain modules still validate ownership in critical commands.
+Arrows grant access to published interfaces and stable IDs, not permission to import private Django models. Keep import direction acyclic. In particular, AI cannot call catalog write operations; only the approval use case can write an accepted proposal.
+
+## Aggregates and invariants
+
+- **Organization**: organization profile and lifecycle. Membership management is a separate use case; deleting an organization is not a casual cascade.
+- **Invitation**: normalized email, organization, proposed role, token hash, expiry, issuer and accepted/revoked state. Acceptance validates email, state and expiry transactionally; a token is single use.
+- **Project**: organization, name, description, active/archive state and author. Project-level membership can narrow organization access. Creating a project with initial folders is one transaction.
+- **Folder**: project, user-supplied name and description, ordering and active/archive state. There is one folder level in the MVP. Archiving excludes it and its active tasks from progress.
+- **Task**: folder, title, optional description, completion state, author and timestamps. Only active tasks contribute to progress; checklist items are not separate tasks.
+- **MapPosition**: project and node identity (project or active folder) with coordinates. One shared layout per project. Position changes require edit permission and never create arbitrary edges.
+- **Component**: organization-owned catalog item; name, optional manufacturer/MPN, description, default price and provenance. Missing price is distinct from zero.
+- **FolderComponent**: folder, component, quantity/unit, accepted project price, currency/tax basis and optional item URL. Catalog price is copied as a default at creation, not referenced as a live value.
+- **PriceHistory**: append-only record of previous/new price, currency, tax basis, source, timestamp and actor. Every explicit AI approval or manual price change creates a row.
+- **PriceUpdateJob**: organization, folder, requester, state, idempotency key and lifecycle timestamps. Job processing reloads its scope and revalidates authorization.
+- **PriceUpdateResult**: one result per folder item, proposal fields, source URL, observed time, confidence/uncertainty, safe error status and captured price version. It is not a price write.
+- **FileAsset**: organization, folder, generated storage key, original filename, declared/detected type, size, checksum, uploader and lifecycle state. File metadata and bytes have a reconciled lifecycle.
+- **FileAttachment**: links an authorized file to a task in the same folder and organization.
+- **Note / Link**: folder-owned text or URL metadata. User text and URLs are rendered safely; URL links do not trigger server fetches by default.
+- **UserPreference**: user-scoped locale/theme preference. Persistence follows explicit product UI choices; it does not contain authorization state.
+- **AuditLog**: organization, actor (nullable for system actions), action, target type/id, timestamp and redacted metadata; application writes are append-only.
+
+The Project, Folder and Task boundaries are kept small enough to avoid a giant aggregate. Cross-record operations such as project creation with folders use application transactions and validate the whole request before commit.
+
+## Value objects
+
+Use only where validation or behavior is useful: `Money(Decimal, currency, tax_basis)`, `Quantity(Decimal, unit)`, normalized email, organization/project/folder IDs, `StorageKey`, `PriceVersion`, `MapCoordinate`, and validated product URL. Avoid wrappers that only rename primitive fields.
+
+Money totals can be combined only when currency, tax basis and unit are compatible. No implicit FX, VAT inference or unit conversion. Progress is `completed active tasks / all active tasks`; a folder with no active tasks displays 0% and “Brak zadań”. Backend calculation is authoritative; round only for presentation.
+
+## Application use cases
+
+Examples of workflows that belong in application services:
+
+- `CreateProjectWithFolders`: authorize organization/project capability, validate all folder names, save project and initial folders atomically, create initial map positions, append audit event.
+- `ArchiveFolder`: authorize, archive folder, exclude active tasks from project progress, remove its node from the active map response.
+- `MoveFileToFolder`: authorize source and destination within the same organization, move metadata/ownership under one transaction, coordinate physical key move with compensating cleanup.
+- `RequestFolderPriceUpdate`: authorize edit access, create one durable job for the selected folder, snapshot current item price versions, enqueue if worker mode is enabled.
+- `ApprovePriceProposal`: reauthorize, validate result/item/folder and price version, validate Decimal/currency/tax/unit, then atomically update price and append history.
+
+Simple reads and CRUD can use scoped Django queries directly where no cross-record invariant exists. Avoid introducing generic command buses, event sourcing or repository layers without a concrete need.
+
+## Django packaging proposal
+
+Keep the custom auth model in the existing `users` app, then add bounded-context apps as stages arrive: `organizations`, `project_workspace`, `catalog_costs`, `files_notes`, and `price_ai`. A context may have `api/`, `application/`, `domain/` and `infrastructure/` packages only when the code volume or invariants justify the split. HTTP views and serializers stay at the edge. Migrations and ORM models are owned by their context. Dependency checks should prevent private cross-app imports as the number of contexts grows.
+
+## Domain events
+
+Internal events may support audit or decoupled notifications: `InvitationAccepted`, `ProjectCreated`, `FolderArchived`, `TaskCompleted`, `PriceUpdateRequested`, `PriceProposalApproved`, `FileStored`. They do not imply event sourcing or a distributed event bus. Use an outbox only if measured delivery reliability needs justify it.

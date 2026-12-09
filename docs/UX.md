@@ -1,0 +1,67 @@
+# MachineCore — UX structure for v2.0
+
+Status: Stage 0 interaction proposal. Desktop browser is primary, tablet/phone supported. User-facing text is Polish (`pl-PL`); controls are keyboard accessible and expose loading, empty, error and success states.
+
+## App shell
+
+```text
+┌────────────────────┬─────────────────────────────────────────────┐
+│ MEMS   Firma ▾     │ Breadcrumb / current view                    │
+│                    ├─────────────────────────────────────────────┤
+│ Projekty           │                                             │
+│  + Nowy projekt    │           Główny obszar                      │
+│  Projekt A         │                                             │
+│   Folder 1         │                                             │
+│   Folder 2         │                                             │
+│  Projekt B         │                                             │
+│ Katalog komponentów│                                             │
+│                    │                                             │
+│ Ustawienia         │                                             │
+│ Moje konto         │                                             │
+└────────────────────┴─────────────────────────────────────────────┘
+```
+
+The left navigation stays fixed on desktop. Selecting a project opens its map and expands its folder links. A separate chevron collapses/expands folder links without changing the open view. Selecting a folder opens its content. Do not show tasks, files or components in the navigation tree. On narrow screens the sidebar collapses into an accessible drawer. Settings and account menus open upward when placed at the bottom.
+
+## Project map
+
+Use `@xyflow/react` as a mind-map canvas, not a Gantt chart or task dependency graph. Center a project node, connect it to one node per active folder, and do not permit arbitrary user-created edges.
+
+```mermaid
+flowchart LR
+  subgraph canvas[Project map — shared layout]
+    A[Folder: Przygotowanie<br/>100% · 5/5]
+    P((Project<br/>64% · 16/25 tasks))
+    B[Folder: Elektryka<br/>60% · 3/5]
+    C[Folder: Dokumentacja<br/>0% · 0/0]
+    A --- P
+    P --- B
+    P --- C
+  end
+```
+
+Project node shows name, project progress and completed/total active tasks. Folder nodes show name, shortened description, progress, completed/total count, progress bar and a textual status. Colors supplement text: green complete, neutral not started, blue in progress. Empty folders show `0%` and `Brak zadań`. Support drag, zoom, pan and fit-to-view. Save a shared project layout in PostgreSQL for authorized editors. A new folder receives an initial non-overlapping node and connector; archiving hides it from active map.
+
+## Create project and folders
+
+1. User chooses `+ Nowy projekt`.
+2. Form asks for required project name and optional description.
+3. User can add zero or more folder rows with required names and optional descriptions. Do not force industry templates or predefined categories.
+4. Client shows validation; server revalidates organization permission and all fields.
+5. Backend creates project and initial folders atomically and assigns initial map positions.
+6. On success, open the project map; expanded folder links appear in navigation. On failure, preserve entered form values and show a Polish error.
+
+Folder editing, ordering and archiving are available from the project. MVP supports one folder level; no nested folders.
+
+## Folder view
+
+Breadcrumb: `Firma / Projekt / Folder`. Tabs are identical in all folders: **Zadania | Komponenty | Pliki | Notatki**.
+
+- **Zadania:** title, optional description, complete/reopen, edit and delete with confirmation; optional checklist and attachments. Progress counts tasks only.
+- **Komponenty:** organization catalog selection/create, quantity, unit, folder price, value, product link and price history. Show currency/tax basis and missing prices clearly. `Zaktualizuj ceny AI` explicitly starts a reviewable job for this folder; no background update on link entry.
+- **Pliki:** drag/drop or file chooser, upload progress, name/type/size/description/author/date. Preview only safe supported formats; other formats download.
+- **Notatki:** plain-text notes and described links. Render user content safely.
+
+## Accessibility and feedback
+
+All map actions have keyboard equivalents and visible focus. Do not communicate task status with color alone. Dialogs trap/restore focus appropriately. Use clear Polish empty, loading, partial-failure, permission and stale-price states. Show confirmation before destructive user actions. Theme may be light/dark; persist the user preference in PostgreSQL only after the preference model is available.

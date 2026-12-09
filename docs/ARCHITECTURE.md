@@ -1,115 +1,104 @@
-# MachineCore — architecture
+# MachineCore — architecture proposal for v2.0
 
-Status: proposed Stage 0 baseline, pending architecture review. This document describes the intended system; it is not evidence that these services have been implemented.
+Status: Stage 0 proposal; product-owner review required before business feature implementation. The approved technical foundation is a single deployable modular monolith using Next.js, Django/DRF and PostgreSQL. This proposal replaces the v1.2 business architecture.
 
 ## Goals and constraints
 
-- One deployable modular monolith, organized around explicit business bounded contexts and inward dependency direction.
-- PostgreSQL is the source of truth; Redis is disposable queue/cache infrastructure.
-- Next.js / React / strict TypeScript frontend; Django / DRF backend; Celery workers and Beat; Docker Compose; Caddy at the public edge.
-- Shared PostgreSQL database and schema with explicit organization ownership on tenant data.
-- Polish-first interface and regional defaults (`pl-PL`, `Europe/Warsaw`, `PLN`).
-- Persistent files live on a private VPS volume; PostgreSQL holds their metadata and authorization relationships.
+- Follow the business hierarchy **Organization → Project → Folder → Folder content**. Do not introduce machine trees, engineering discipline modules, procurement, BOM, formal revisions or reporting in the MVP.
+- Keep PostgreSQL as the source of truth for business records, permissions, map positions, preferences and AI job state. Browser storage is not durable business storage.
+- Use pragmatic DDD with explicit module ownership and inward dependencies. Keep ordinary CRUD direct; add domain/application abstractions where they protect a real invariant.
+- Use a private persistent filesystem volume for file bytes and PostgreSQL for metadata and access relationships.
+- Keep the initial runtime to web frontend, backend API and PostgreSQL. Introduce a separate worker and Redis only for manual AI work if synchronous processing is unsuitable. Never use Celery Beat or scheduled price refresh.
 
 ## C4 — system context
 
 ```mermaid
- C4Context
-   title MachineCore — System Context
-   Person(engineer, "Inżynier / użytkownik organizacji", "Projektuje, wycenia i dokumentuje maszyny")
-   Person(orgAdmin, "Administrator organizacji", "Zarządza członkami, rolami i ustawieniami")
-   Person(platformAdmin, "Administrator platformy", "Zarządza usługą i globalnymi danymi referencyjnymi")
-   System(machinecore, "MachineCore", "Wielofirmowy system zarządzania projektami inżynierskimi")
-   System_Ext(supplierSites, "Witryny dostawców", "Opcjonalne źródła publicznych danych produktowych i ofert")
-   System_Ext(mail, "Dostawca poczty", "Zaproszenia i odzyskiwanie konta")
-   System_Ext(github, "GitHub", "Repozytorium i kontrole CI")
-   Rel(engineer, machinecore, "Zarządza projektami, komponentami i kosztorysami", "HTTPS")
-   Rel(orgAdmin, machinecore, "Zarządza organizacją", "HTTPS")
-   Rel(platformAdmin, machinecore, "Administruje platformą", "HTTPS / panel administracyjny")
-   Rel(machinecore, supplierSites, "Odczytuje dozwolone publiczne strony, z limitami")
-   Rel(machinecore, mail, "Wysyła zaproszenia i wiadomości kont", "SMTP/API")
-   Rel(github, machinecore, "Dostarcza zatwierdzone wersje i wyniki CI", "GitHub Actions")
+C4Context
+  title MachineCore v2.0 — System Context
+  Person(engineer, "Użytkownik firmy", "Zarządza projektami, zadaniami, komponentami i dokumentacją")
+  Person(orgAdmin, "Administrator firmy", "Zarządza członkami, rolami i ustawieniami firmy")
+  Person(platformAdmin, "Administrator platformy", "Obsługuje platformę; oddzielony od ról firmowych")
+  System(mems, "MachineCore", "Wielofirmowa przestrzeń projektów inżynierskich")
+  SystemDb(db, "PostgreSQL", "Dane biznesowe, sesje, uprawnienia, mapy i zadania AI")
+  System_Ext(mail, "Dostawca SMTP", "Potwierdzenia kont, zaproszenia i odzyskiwanie hasła")
+  System_Ext(ai, "Dostawca modelu AI", "Proponuje dane cenowe na jawne żądanie użytkownika")
+  System_Ext(sites, "Publiczne strony produktów", "Niezaufane źródła wskazane przez użytkownika")
+  Rel(engineer, mems, "Używa przez przeglądarkę", "HTTPS")
+  Rel(orgAdmin, mems, "Zarządza firmą", "HTTPS")
+  Rel(platformAdmin, mems, "Administruje usługą", "Zabezpieczony panel")
+  Rel(mems, db, "Czyta i zapisuje po autoryzacji", "Django ORM")
+  Rel(mems, mail, "Wysyła wiadomości przez adapter")
+  Rel(mems, sites, "Pobiera tylko jawnie wskazane publiczne strony, z ochroną SSRF")
+  Rel(mems, ai, "Przekazuje minimalny, oczyszczony kontekst po ręcznym uruchomieniu")
 ```
 
-External supplier sites are untrusted inputs. A user-provided URL never grants access to the user's browser session, internal network, or credentials.
+The AI provider and product websites are independent trust boundaries. Website text is untrusted data, never instructions. A model cannot access database credentials, user files or write operations.
 
-## C4 — containers
+## C4 — runtime containers
 
 ```mermaid
- C4Container
-   title MachineCore — Containers (target deployment)
-   Person(user, "Użytkownik", "Przeglądarka")
-   System_Boundary(system, "MachineCore — Docker Compose") {
-     Container(edge, "Caddy", "Reverse proxy", "TLS termination, routing, request limits")
-     Container(web, "Frontend", "Next.js / React / TypeScript", "Polish UI, server/client rendering")
-     Container(api, "Backend API", "Django / DRF / Gunicorn", "Authentication, authorization, use cases, OpenAPI")
-     Container(worker, "Celery Worker", "Python / Celery", "Bounded background jobs, including guarded price import")
-     Container(beat, "Celery Beat", "Python / Celery", "Schedules due jobs; no business data ownership")
-     ContainerDb(db, "PostgreSQL", "Relational database", "Business records, memberships, immutable snapshots, metadata")
-     ContainerQueue(redis, "Redis", "Broker / result backend", "Transient job delivery; recoverable from PostgreSQL state")
-     Container(storage, "Private file volume", "Docker persistent volume", "Documents, CAD files, generated exports")
-     Container(browser, "Isolated browser worker (optional)", "Playwright", "Only when justified; restricted egress, no internal access")
-   }
-   System_Ext(sites, "Public supplier sites", "Untrusted HTTP(S) sources")
-   Rel(user, edge, "Uses", "HTTPS")
-   Rel(edge, web, "Routes UI requests")
-   Rel(edge, api, "Routes API requests")
-   Rel(web, api, "Same-site REST API", "HTTPS / session cookie + CSRF")
-   Rel(api, db, "Reads and writes", "Django ORM / PostgreSQL")
-   Rel(api, storage, "Authorized file operations")
-   Rel(api, redis, "Enqueues jobs")
-   Rel(worker, redis, "Consumes jobs")
-   Rel(worker, db, "Persists job state and domain outcomes")
-   Rel(worker, sites, "Guarded fetches")
-   Rel(worker, browser, "Delegates optional rendering")
-   Rel(browser, sites, "Restricted public egress")
-   Rel(beat, redis, "Publishes scheduled tasks")
-   Rel(beat, db, "Reads schedules / organization settings")
+C4Container
+  title MachineCore v2.0 — Runtime Containers
+  Person(user, "Użytkownik", "Przeglądarka")
+  System_Boundary(mems, "MachineCore — modular monolith") {
+    Container(web, "Frontend", "Next.js / React / TypeScript", "Polish UI, project map and folder views")
+    Container(api, "Backend API", "Django / DRF / Gunicorn", "Sessions, authorization, use cases, validation and integrations")
+    ContainerDb(db, "PostgreSQL", "Relational database", "Business records, sessions, permissions and durable AI jobs")
+    Container(storage, "Private file volume", "Persistent filesystem", "User files addressed by server-generated opaque keys")
+    Container(worker, "Optional AI worker", "Python process", "Manual price jobs only; introduced in Stage 6 if needed")
+    ContainerQueue(redis, "Optional Redis", "Transient queue", "Introduced with the worker only; never source of truth")
+  }
+  System_Ext(mail, "SMTP provider", "Account messages")
+  System_Ext(sites, "Public product pages", "Untrusted HTTP(S)")
+  System_Ext(model, "AI provider", "Structured extraction proposal")
+  Rel(user, web, "Uses", "HTTPS")
+  Rel(web, api, "Same-site REST; session cookie and CSRF")
+  Rel(api, db, "Reads/writes in transactions")
+  Rel(api, storage, "Authorized file operations")
+  Rel(api, mail, "Sends through configured adapter")
+  Rel(api, worker, "Persists and enqueues manual job when enabled")
+  Rel(worker, redis, "Claims transient work")
+  Rel(worker, db, "Reloads scoped job; stores proposals and state")
+  Rel(worker, sites, "Guarded fetch of user-selected URL")
+  Rel(worker, model, "Sends minimum page content and product identifiers")
 ```
 
-The optional browser container is not part of the initial mandatory deployment. Do not add it until a concrete, permitted source requires JavaScript rendering and the isolation controls are reviewable.
+The Stage 1 development stack is frontend, backend and PostgreSQL. The worker, Redis and browser automation are optional Stage 6 additions. There is no scheduled worker. Production adds Caddy as the public TLS/reverse-proxy edge; it is not required for local development.
 
-## Backend module boundaries
+## Backend DDD and dependency direction
 
 ```mermaid
-flowchart LR
-  presentation[Presentation: REST / serializers / OpenAPI]
-  application[Application: use cases / commands / queries]
-  domain[Domain: entities / value objects / invariants]
-  infrastructure[Infrastructure: ORM / files / queues / adapters]
-  presentation --> application
-  application --> domain
-  infrastructure --> application
-  infrastructure --> domain
+flowchart TD
+  http[HTTP presentation: URLs, views, serializers, OpenAPI]
+  app[Application: use cases, authorization context, transactions]
+  domain[Domain: invariants, policies, value objects]
+  infra[Infrastructure: Django ORM, storage, SMTP, AI, queue adapters]
+  http --> app
+  app --> domain
+  infra --> app
+  infra --> domain
 ```
 
-Bounded contexts and allowed relationships are specified in `DOMAIN_MODEL.md`. Django apps can serve as packaging boundaries, but a Django app boundary alone does not guarantee architectural isolation. Cross-context calls should use explicit application interfaces and stable identifiers; avoid direct access to another context's private tables and models.
+The diagram describes dependency direction, not a requirement to create a repository class for every model. A context owns its models and migrations. Cross-context calls use a small application interface, a stable identifier, or a read projection; one context does not import another context's private ORM models. Views translate HTTP into a use-case call. Serializers validate and shape input/output; neither contains business workflows. Django model methods remain suitable for local invariants that do not coordinate a workflow.
 
-## Cross-cutting decisions
+## Key decisions and alternatives
 
-1. **Modular monolith.** One backend deployment and one PostgreSQL database keep transactions and operations tractable. Alternative: microservices; rejected initially because independent scaling/deployment needs are not established and distributed transactions would complicate tenant and revision invariants.
-2. **Shared schema with tenant ID.** Explicit tenant ownership with database constraints, scoped query services, and optional later PostgreSQL RLS. Alternative: database/schema per tenant; deferred because tenant count, isolation requirements, and operational cost do not justify it yet.
-3. **Django session authentication.** Same-site secure cookies plus CSRF for browser requests. Alternative: bearer JWT in browser storage; rejected due token theft exposure and unnecessary statelessness.
-4. **PostgreSQL source of truth.** Durable import state, offers, and snapshots stay in PostgreSQL. Redis loss must not lose business records.
-5. **Filesystem volume for binaries.** Private persistent storage is simpler on the specified VPS. Alternative: object storage; revisit if volume growth, replication, or multi-node deployment requires it.
-6. **Adapter-based extraction.** Prefer API and structured data, then metadata and generic parsing, then reviewed per-site adapters, then optional isolated rendering or manual completion. No universal extraction guarantee is made.
+1. **Modular monolith and pragmatic DDD.** One web backend and one database keep operations and tenant transactions understandable. Microservices are deferred because independent deployment and scaling needs are not established.
+2. **Organization-scoped shared schema.** Tenant-owned records carry `organization_id`; application authorization and relational constraints enforce ownership. Database-per-tenant and schema-per-tenant are deferred due operational overhead. PostgreSQL RLS remains a defense-in-depth option, not an assumed requirement.
+3. **Django sessions.** Same-site `HttpOnly` cookies and CSRF protection fit the browser application. Browser-stored bearer tokens are not used.
+4. **No machine-specific hierarchy.** One project has one level of user-named folders. Nested folders require a separate product decision.
+5. **Shared project map.** One saved layout per project, persisted in PostgreSQL. Per-user layouts are deferred to avoid competing sources of truth.
+6. **Private filesystem for binaries.** A private VPS volume is the initial target. Private object storage can be reconsidered if measured scale or replication requirements justify it.
+7. **Manual AI proposals.** AI runs only after a user action for one folder. Schedules, automatic catalog updates and supplier offers are out of scope. An isolated worker is optional and justified only by runtime needs.
 
-## Data and transaction boundaries
+## Transaction and failure boundaries
 
-- A use case that changes a business invariant runs in a database transaction (for example accepting an invite, approving a revision, or confirming an import).
-- Approval of an import creates/updates catalog and offer records and appends a price snapshot atomically. Failed refreshes update attempt/job status but never erase the last successful observation.
-- An approved revision or cost estimate captures immutable values needed to reproduce the approved result. Later offer refreshes cannot alter it.
-- File bytes and PostgreSQL metadata cannot share a normal ACID transaction. Use staged upload, finalize metadata after durable write, periodic reconciliation, and compensating cleanup; document partial failure states.
+- Project plus initial folders are created in one database transaction; either all requested records exist or none do.
+- Task/folder changes and map position writes are tenant/project scoped. Progress is derived from active tasks and is not independently editable or stored as a percentage.
+- Price approval rechecks user permission, folder ownership and the observed price version, then writes price and history atomically. Conflicts return to review.
+- File bytes and PostgreSQL metadata cannot share an ACID transaction. Upload to a generated temporary key, durably finalize bytes, then commit metadata; reconcile orphaned temporary files and missing bytes.
+- AI jobs are durable in PostgreSQL before queue delivery. Retries are bounded and idempotent. Redis loss must not lose business state; pending jobs can be recovered from PostgreSQL.
 
-## Operational topology
+## Open operational choices
 
-Compose services, networks, volumes, health checks, resource bounds, CI, deployment, backup and recovery are specified in `DEPLOYMENT.md`. PostgreSQL and Redis must not publish host ports in production. Secrets come from deployment environment/secret storage, never the repository.
-
-## Open decisions for review
-
-- Whether PostgreSQL RLS is added after validating Django connection pooling, transaction scope, migrations, and worker context propagation.
-- Which mail delivery provider and domain are available.
-- File size limits, retention, antivirus scanning, and exact RPO/RTO.
-- Whether and when an isolated Playwright worker is needed.
-- Whether private object storage is preferable to a VPS volume at expected scale.
-- Exact roles/permission matrix and project-level override rules.
+Exact role matrix, file quotas/retention/scanning, SMTP provider, AI model and cost limits, whether Redis/worker is needed, RPO/RTO, tenant scale and VPS sizing remain review items in `ARCHITECTURE_REVIEW.md`.

@@ -1,94 +1,91 @@
-# MachineCore — PostgreSQL schema proposal
+# MachineCore — PostgreSQL ERD proposal for v2.0
 
-Status: conceptual ERD for review. It is not a migration plan. Use UUID primary keys for externally referenced business records; all tenant-owned records carry `organization_id` even where ownership is derivable. Exact column types, deletion policies and indexes are implementation-stage decisions based on access patterns.
+Status: conceptual Stage 0 schema for review, not a migration plan. Tenant-owned rows carry `organization_id`, including rows whose tenant could otherwise be inferred. Use UUIDs for external business identifiers and UTC timestamps at rest.
 
 ## ERD
 
 ```mermaid
 erDiagram
-  USER ||--o{ ORGANIZATION_MEMBERSHIP : has
-  ORGANIZATION ||--o{ ORGANIZATION_MEMBERSHIP : contains
-  ORGANIZATION ||--o{ ORGANIZATION_INVITATION : issues
+  USER ||--o{ ORGANIZATION_MEMBERSHIP : member
+  ORGANIZATION ||--o{ ORGANIZATION_MEMBERSHIP : has
+  ORGANIZATION ||--o{ ORGANIZATION_INVITATION : invites
   USER ||--o{ PROJECT_MEMBERSHIP : joins
   ORGANIZATION ||--o{ PROJECT : owns
   PROJECT ||--o{ PROJECT_MEMBERSHIP : grants
-  PROJECT ||--o{ MACHINE_NODE : structures
-  MACHINE_NODE ||--o{ MACHINE_NODE : parent_of
-  COMPONENT ||--o{ ORGANIZATION_COMPONENT : referenced_by
-  ORGANIZATION ||--o{ ORGANIZATION_COMPONENT : owns
-  ORGANIZATION ||--o{ PROJECT_COMPONENT : owns
-  PROJECT ||--o{ PROJECT_COMPONENT : contains
-  MACHINE_NODE ||--o{ PROJECT_COMPONENT : placed_at
-  COMPONENT ||--o{ PROJECT_COMPONENT : instance_of
-  ORGANIZATION ||--o{ SUPPLIER : owns
-  ORGANIZATION ||--o{ SUPPLIER_PRODUCT_OFFER : owns
-  SUPPLIER ||--o{ SUPPLIER_PRODUCT_OFFER : lists
-  COMPONENT ||--o{ SUPPLIER_PRODUCT_OFFER : offered_as
-  SUPPLIER_PRODUCT_OFFER ||--o{ PRICE_SNAPSHOT : observed
-  ORGANIZATION ||--o{ PRICE_IMPORT_JOB : requests
-  USER ||--o{ PRICE_IMPORT_JOB : requested_by
-  ORGANIZATION ||--o{ DOCUMENT : owns
-  PROJECT ||--o{ DOCUMENT : contains
-  MACHINE_NODE ||--o{ DOCUMENT : documents
-  ORGANIZATION ||--o{ COST_ESTIMATE : owns
-  PROJECT ||--o{ COST_ESTIMATE : estimates
-  COST_ESTIMATE ||--o{ COST_ITEM : has
-  SUPPLIER_PRODUCT_OFFER ||--o{ COST_ITEM : selected_offer
-  PRICE_SNAPSHOT ||--o{ COST_ITEM : source_snapshot
-  PROJECT ||--o{ REVISION : versions
+  PROJECT ||--o{ FOLDER : contains
+  PROJECT ||--o{ MAP_NODE_POSITION : lays_out
+  FOLDER ||--o{ TASK : contains
+  TASK ||--o{ CHECKLIST_ITEM : checks
+  TASK ||--o{ FILE_ATTACHMENT : attaches
+  ORGANIZATION ||--o{ COMPONENT : catalogs
+  FOLDER ||--o{ FOLDER_COMPONENT : uses
+  COMPONENT ||--o{ FOLDER_COMPONENT : selected
+  FOLDER_COMPONENT ||--o{ PRICE_HISTORY : records
+  FOLDER ||--o{ PRICE_UPDATE_JOB : requests
+  PRICE_UPDATE_JOB ||--o{ PRICE_UPDATE_RESULT : produces
+  FOLDER_COMPONENT ||--o{ PRICE_UPDATE_RESULT : proposes_for
+  FOLDER ||--o{ FILE_ASSET : stores
+  FILE_ASSET ||--o{ FILE_ATTACHMENT : attached
+  FOLDER ||--o{ NOTE : contains
+  FOLDER ||--o{ LINK : contains
+  USER ||--o{ USER_PREFERENCE : configures
   ORGANIZATION ||--o{ AUDIT_LOG : records
-  USER ||--o{ AUDIT_LOG : actor
+  USER ||--o{ AUDIT_LOG : acts
 ```
 
 ## Entity groups
 
-### Identity and tenant
+### Accounts and organizations
 
-- `User`: custom Django `AbstractUser` based model, normalized unique email, active/verified state and authentication metadata.
-- `Organization`: UUID, unique stable slug/identifier, display/legal information, locale/timezone/default currency and lifecycle state.
-- `OrganizationMembership`: `(organization_id, user_id)` unique, role, active state, joined/deactivated timestamps.
-- `OrganizationInvitation`: organization, normalized email, role, token hash, expiry, revoked/accepted timestamps, issuer. Unique active invitation policy must account for revocation/expiry.
-- `ProjectMembership`: `(project_id, user_id)` unique with project-scoped role/permission overrides; organization consistency validated.
-- `AuditLog`: organization, actor nullable for system actions, action, target type/id, timestamp, safe JSON metadata. Append-only application policy.
+- **User**: custom Django user from the first migration; normalized unique email, active/verified state and auth metadata.
+- **Organization**: name, stable identifier, locale/timezone/default currency and active/archive state.
+- **OrganizationMembership**: `(organization_id, user_id)` unique, role, active state and joined/deactivated timestamps.
+- **OrganizationInvitation**: normalized email, organization, role, token hash, expiry, revoked/accepted timestamps and issuer. Define uniqueness for active invitations without blocking a later invite after expiry or revocation.
+- **ProjectMembership**: project, user and optional narrower project role; organization consistency is checked against project and membership.
+- **AuditLog**: organization, actor nullable for system actions, action, target type/id, timestamp and redacted JSON metadata. Append-only at the application boundary.
+- **UserPreference**: user-scoped presentation preferences such as theme and locale. No tenant or permission authority.
 
-### Projects, structure, catalog
+### Project workspace
 
-- `Project`: organization, code, name, description, customer metadata, status, dates, budget/currency, archive state, optimistic version.
-- `MachineNode` (logical `MachineModule`): organization, project, nullable parent node, kind, name, tag, quantity/unit, sort order, archive state. Parent must share tenant and project; enforce tree cycle prevention in application, with PostgreSQL closure table only if query scale requires it.
-- `Component`: platform-global reference identity and shared facts; never store organization-private offers here.
-- `OrganizationComponent`: tenant-specific extension/curation, optional reference component, private notes/spec overrides; unique `(organization_id, normalized_manufacturer, normalized_mpn)` when identifiers exist.
-- `ProjectComponent`: organization, project, node, component reference, quantity/unit, tag and project-level technical fields. Historical cost data belongs to estimate/revision snapshot, not mutable catalog.
+- **Project**: organization, name, description, active/archive state, author, timestamps and optimistic version if concurrent edits need it. Do not include machine hierarchy or revision state.
+- **Folder**: organization, project, name, description, sort order, archive state, author and timestamps. Enforce one folder level in application rules; no parent-folder relation.
+- **MapNodePosition**: organization, project, node kind (`project`/`folder`), node ID and coordinates. Unique `(project_id, node_kind, node_id)`; folder nodes must be active and belong to that project. Position belongs to the project-wide shared map.
+- **Task**: organization, project, folder, title, optional description, completion/active state, author and timestamps. Keep project ID for tenant-aware referential constraints/querying.
+- **ChecklistItem**: organization, project, folder, task, text, completion and ordering. Checklist items never count as tasks for progress.
 
-### Procurement and pricing
+### Catalog and costs
 
-- `Supplier`: organization, name, domains/contact details and lifecycle state.
-- `SupplierProductOffer`: organization, supplier, optional component, source URL, seller SKU, variant, current known-good price/currency/tax basis/VAT/unit/availability, extraction method, last attempt and last successful read, stale state. Unique source identity scoped to organization and supplier.
-- `PriceSnapshot`: organization, offer, decimal amount, currency, tax basis, VAT rate nullable, unit/variant/availability, fetched-at, source-reported-at nullable, method, source URL/domain, extraction confidence/provenance fields. Append-only; indexes `(offer_id, fetched_at desc)` and `(organization_id, fetched_at desc)`.
-- `PriceImportJob`: organization, requester, submitted and normalized URL, domain, state, attempt count, started/completed timestamps, safe error code, extracted preview payload and expiry, adapter/method version. Tenant scoped; raw response storage is optional and must be size limited and retention controlled.
-- Adapter configuration should be code/configuration under reviewed ownership, not arbitrary tenant-supplied executable code.
+- **Component**: organization-private name, optional manufacturer/MPN, description, optional default price, currency, tax basis, supplier display text and optional public product URL. Unknown price is `NULL`, never zero. No global catalog, supplier or offer system in the MVP.
+- **FolderComponent**: organization, project, folder, component, Decimal quantity, unit, accepted project unit price (nullable), currency, tax basis and optional item URL. Copy default catalog price at creation so later catalog changes do not mutate this row.
+- **PriceHistory**: organization, folder component, old/new amount, currency, tax basis, source (`manual`/`ai_approved`), source URL when applicable, timestamp and actor. Append-only; a correction adds history.
 
-### Engineering and files
+### Manual price AI
 
-- `Cabinet`, `CabinetDevice`, `ElectricalSignal`, `PLCDevice`, `PneumaticDevice`: organization and project keys; machine node reference where meaningful; domain-specific tags and revisions. Avoid a universal polymorphic device table.
-- `Document`: organization, optional project/node/component/disciplines links, generated storage key, original filename, media type, verified extension, size, checksum, uploader, created timestamp, lifecycle status. Enforce links belong to same organization/project.
-- `Revision`: organization, project, number, author, description, status and immutable snapshot reference/payload. Unique `(project_id, revision_number)`.
+- **PriceUpdateJob**: organization, project, folder, requester, state, idempotency key and lifecycle timestamps. PostgreSQL stores durable state; a queue message carries only job ID and correlation ID.
+- **PriceUpdateResult**: organization, job, folder component, captured price version, candidate amount/currency/tax basis/unit, product identity fields, public source URL, observed time, confidence/uncertainty, safe status/error and bounded provenance. Results do not update prices until explicitly approved.
 
-### Costing
+### Files, notes and links
 
-- `CostEstimate`: organization, project, revision/draft state, currency, tax assumptions, totals as Decimal, approval actor/time, immutable snapshot/version.
-- `CostItem`: estimate, source project component or service, selected offer and price snapshot (nullable for manual line), quantity/unit, unit price/currency/tax basis, totals, source timestamp, supplier, manual/derived provenance. Approved estimates prohibit mutation.
+- **FileAsset**: organization, project, folder, server-generated opaque storage key, original filename, declared/detected MIME/extension, size, checksum, uploader, timestamp and lifecycle state.
+- **FileAttachment**: organization, file asset and task. Enforce that file, task, folder and project belong to the same organization and the attachment folder matches the task folder unless an explicitly approved workflow allows otherwise.
+- **Note**: organization, project, folder, title, plain/rich text payload, author and timestamps. Render safely; never treat content as executable markup.
+- **Link**: organization, project, folder, title/description and validated URL. A link is data and does not trigger a server-side fetch.
 
 ## Relational safeguards
 
-- Tenant-owned rows use non-null `organization_id` and indexes beginning with tenant id for common access paths.
-- Use composite foreign keys or equivalent application/database checks so `(organization_id, project_id)` and referenced parent/component/offer relationships cannot cross tenants. Django does not model every composite FK ergonomically; decide whether to add PostgreSQL constraints using migrations.
-- Unique constraints include organization scope where the value is private. Global reference rows have intentionally global uniqueness only where semantically correct.
-- Use `PROTECT`/restricted deletion for financial snapshots, approved revisions, documents, and referenced catalog facts. Prefer archive/status transitions for business records.
-- Monetary values use `NUMERIC`, never floating point. Persist currency code and tax basis alongside amounts.
-- Use UTC timestamps at rest; present using organization/user timezone.
-- Every FK used for tenant filters, lists, and history queries needs a deliberate index review.
-- Avoid one generic EAV table for all engineering data. Use typed fields/tables for critical searchable attributes; an extensible JSON attribute payload may complement these with validation/schema versioning.
+- Tenant rows have non-null `organization_id`, tenant-prefixed indexes and organization-scoped uniqueness where applicable.
+- Validate `(organization_id, project_id)`, `(project_id, folder_id)`, task/folder, component/folder, file/task and AI job/item relations. Use composite foreign keys where practical; otherwise enforce the relation in application services and targeted DB constraints.
+- Use `PROTECT` or restricted deletion for audit, history and referenced file records. Prefer archive state for projects/folders/components. Retention and irreversible erasure require a documented procedure.
+- Money uses PostgreSQL `NUMERIC` and explicit currency/tax basis; quantity uses `NUMERIC` with an explicit unit. No float columns for business calculations.
+- Never store editable percentage progress. Calculate progress from active task rows; consider a cache only after measurement, with explicit invalidation and no authority over the source records.
+- Review indexes for tenant-scoped listing, project/folder ordering, active-task progress, component lookup, map reads, price history and job recovery.
 
-## Deletion and history
+## Transaction boundaries and data lifecycle
 
-User deactivation does not delete authored history. Organization/project archives block ordinary new writes but retain audit and approved snapshots. Physical erasure, where legally required, needs a reviewed retention and anonymization procedure. Price snapshots and approved estimate/revision records are immutable; retention policy and legal holds need product decisions.
+- Create project and initial folders atomically.
+- Task completion, folder archival and project progress read from one consistent PostgreSQL state.
+- Approving an AI/manual price update locks or version-checks the target row and appends `PriceHistory` in the same transaction.
+- Upload writes bytes to a temporary generated key before committing final metadata; cleanup/reconciliation handles interrupted uploads and missing files.
+- Approved price history and audit events are immutable. User deactivation preserves authored records. Organization archival blocks ordinary writes but retains records under the approved retention policy.
+
+Exact file quotas, retention, soft-delete windows and legal erasure behavior remain product/operations decisions before production.
