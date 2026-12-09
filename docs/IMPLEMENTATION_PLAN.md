@@ -30,13 +30,13 @@ Organization-scoped projects, project members, status/archive, hierarchical node
 
 **Delivery:** project and project membership models/API, optimistic project updates and archival, machine node creation/edit/move/subtree archival, organization-owned structural templates, and audit events are implemented on `codex/stage-3-projects`. The Polish UI supports project creation, metadata editing, assignments, machine tree changes and templates. Nine dedicated PostgreSQL API tests cover authorization, tenant scope, tree integrity/concurrent moves, archival, templates and transaction rollback. The full backend suite, Django checks, migration drift check, Ruff, frontend typecheck and ESLint pass. The local live UI was opened and verified in a browser. Stage 3 acceptance is complete.
 
-## Stage 4 — Component catalog (implementation in progress)
+## Stage 4 — Component catalog (implemented; acceptance checks passed)
 
 Global reference and organization-private components, manufacturers, categories, units, parameters and component documents.
 
 **Acceptance:** private data remains tenant scoped; duplicate identity policy is explicit; component reuse does not merge project quantities or historical project data.
 
-**Current work:** a dedicated `component_catalog` context, organization-scoped catalog API, platform-managed global reference data, private catalog UI with search/create/edit/archive, normalized manufacturer/MPN uniqueness, audit events and validated HTTPS document-link metadata are implemented on `codex/stage-4-component-catalog`. Migration `component_catalog.0001_initial` is applied to local PostgreSQL. Binary document storage remains in Stage 8. Stage 4 is not complete until the backend and frontend acceptance checks have been run and recorded.
+**Delivery:** a dedicated `component_catalog` context, organization-scoped catalog API, platform-managed global reference data, private catalog UI with search/create/edit/archive, normalized manufacturer/MPN uniqueness, audit events and validated HTTPS document-link metadata are implemented on `codex/stage-4-component-catalog`. Duplicate identity applies only when both manufacturer and MPN are present; archived records retain their identity reservation. Migration `component_catalog.0002_remove_organizationcomponent_uniq_org_catalog_manufacturer_mpn_and_more` was applied to local PostgreSQL. Shared-reference reuse and separate tenant extensions are covered by API tests; the catalog owns no project quantities or historical cost data. All 26 backend tests, Django checks, migration drift check, Ruff, frontend ESLint/typecheck and production frontend build passed. Local frontend home/catalog and backend readiness smoke checks returned HTTP 200. Binary document storage remains in Stage 8. Stage 4 acceptance is complete.
 
 ## Stage 5 — Suppliers and price import
 

@@ -1,6 +1,7 @@
 import uuid
 
 from django.db import models
+from django.db.models import Q
 
 from organizations.models import Organization
 
@@ -113,7 +114,7 @@ class OrganizationComponent(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["organization", "normalized_manufacturer", "normalized_mpn"],
-                condition=~models.Q(normalized_mpn=""),
+                condition=~Q(normalized_manufacturer="") & ~Q(normalized_mpn=""),
                 name="uniq_org_catalog_manufacturer_mpn",
             )
         ]

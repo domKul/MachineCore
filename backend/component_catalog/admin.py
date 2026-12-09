@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.db import transaction
 
 from audit.services import record_audit
 from component_catalog.models import (
@@ -11,6 +12,7 @@ from component_catalog.models import (
 
 
 class CatalogAdmin(admin.ModelAdmin):
+    @transaction.atomic
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
         action = "updated" if change else "created"
@@ -21,6 +23,7 @@ class CatalogAdmin(admin.ModelAdmin):
             target=obj,
         )
 
+    @transaction.atomic
     def delete_model(self, request, obj):
         record_audit(
             action=f"catalog.{obj._meta.model_name}.deleted",
@@ -29,6 +32,18 @@ class CatalogAdmin(admin.ModelAdmin):
             target=obj,
         )
         super().delete_model(request, obj)
+
+    @transaction.atomic
+    def delete_queryset(self, request, queryset):
+        objects = list(queryset)
+        for obj in objects:
+            record_audit(
+                action=f"catalog.{obj._meta.model_name}.deleted",
+                actor=request.user,
+                organization=getattr(obj, "organization", None),
+                target=obj,
+            )
+        super().delete_queryset(request, queryset)
 
 
 @admin.register(Component)

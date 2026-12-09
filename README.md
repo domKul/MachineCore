@@ -43,4 +43,4 @@ Copy `.env.example` to `.env`, then run `docker compose up --build`. Apply schem
 
 ## Status
 
-Stage 0 architecture documents are prepared and awaiting explicit review and approval. Stage 1 and Stage 2 foundations are implemented; Stage 3 project and machine structure work is in progress on `codex/stage-3-projects`. Stage 2 includes verified-email login, Django session authentication, organization membership and switching, role-managed invitations, password recovery, and audit events. See the implementation plan for stage status.
+Stage 0 architecture is approved. Stages 1–3 are implemented, and Stage 4 component catalog acceptance checks passed on `codex/stage-4-component-catalog`. Stage 2 includes verified-email login, Django session authentication, organization membership and switching, role-managed invitations, password recovery, and audit events. See the implementation plan for stage status.
