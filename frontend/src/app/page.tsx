@@ -233,6 +233,7 @@ export default function Home() {
         </div>
         <a className="sidebar-link sidebar-link-active" href="#organizations" onClick={() => setSidebarOpen(false)}><span aria-hidden="true">▦</span> Organizacje</a>
         <div className="sidebar-section-heading"><span>PROJEKTY</span></div>
+        <Link className="sidebar-link" href="/catalog" onClick={() => setSidebarOpen(false)}><span aria-hidden="true">▤</span> Katalog komponentów</Link>
         <nav className="project-tree-list" id="projects" aria-label="Projekty organizacji">
           {projects.length === 0 ? <p className="project-tree-empty">Brak aktywnych projektów</p> : projects.map((project) => (
             <Link className="project-tree-link" href={`/projects/${project.id}`} key={project.id} onClick={() => setSidebarOpen(false)}>

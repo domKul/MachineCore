@@ -60,7 +60,8 @@ Stage 3 implementation notes: projects are unique by `(organization_id, code)` a
 - `Project`: organization, code, name, description, customer metadata, status, dates, budget/currency, archive state, optimistic version.
 - `MachineNode` (logical `MachineModule`): organization, project, nullable parent node, kind, name, tag, quantity/unit, sort order, archive state. Parent must share tenant and project; enforce tree cycle prevention in application, with PostgreSQL closure table only if query scale requires it.
 - `Component`: platform-global reference identity and shared facts; never store organization-private offers here.
-- `OrganizationComponent`: tenant-specific extension/curation, optional reference component, private notes/spec overrides; unique `(organization_id, normalized_manufacturer, normalized_mpn)` when identifiers exist.
+- `Manufacturer`, `ComponentCategory`, `Unit`: platform-global reference lists maintained by platform staff.
+- `OrganizationComponent`: tenant-specific extension/curation, optional reference component, private notes/spec overrides and HTTPS document links; unique `(organization_id, normalized_manufacturer, normalized_mpn)` when MPN exists. Manufacturer and MPN are trimmed and case-folded for identity; archived records retain their identity reservation.
 - `ProjectComponent`: organization, project, node, component reference, quantity/unit, tag and project-level technical fields. Historical cost data belongs to estimate/revision snapshot, not mutable catalog.
 
 ### Procurement and pricing
@@ -88,6 +89,7 @@ Stage 3 implementation notes: projects are unique by `(organization_id, code)` a
 - Use composite foreign keys or equivalent application/database checks so `(organization_id, project_id)` and referenced parent/component/offer relationships cannot cross tenants. Django does not model every composite FK ergonomically; decide whether to add PostgreSQL constraints using migrations.
 - Unique constraints include organization scope where the value is private. Global reference rows have intentionally global uniqueness only where semantically correct.
 - Use `PROTECT`/restricted deletion for financial snapshots, approved revisions, documents, and referenced catalog facts. Prefer archive/status transitions for business records.
+- Stage 4 document links are metadata only; binary uploads and persistent document storage remain in Stage 8.
 - Monetary values use `NUMERIC`, never floating point. Persist currency code and tax basis alongside amounts.
 - Use UTC timestamps at rest; present using organization/user timezone.
 - Every FK used for tenant filters, lists, and history queries needs a deliberate index review.

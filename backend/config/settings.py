@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "identity",
     "audit",
     "projects",
+    "component_catalog",
 ]
 
 MIDDLEWARE = [

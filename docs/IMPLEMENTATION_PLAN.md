@@ -30,11 +30,13 @@ Organization-scoped projects, project members, status/archive, hierarchical node
 
 **Delivery:** project and project membership models/API, optimistic project updates and archival, machine node creation/edit/move/subtree archival, organization-owned structural templates, and audit events are implemented on `codex/stage-3-projects`. The Polish UI supports project creation, metadata editing, assignments, machine tree changes and templates. Nine dedicated PostgreSQL API tests cover authorization, tenant scope, tree integrity/concurrent moves, archival, templates and transaction rollback. The full backend suite, Django checks, migration drift check, Ruff, frontend typecheck and ESLint pass. The local live UI was opened and verified in a browser. Stage 3 acceptance is complete.
 
-## Stage 4 — Component catalog
+## Stage 4 — Component catalog (implementation in progress)
 
 Global reference and organization-private components, manufacturers, categories, units, parameters and component documents.
 
 **Acceptance:** private data remains tenant scoped; duplicate identity policy is explicit; component reuse does not merge project quantities or historical project data.
+
+**Current work:** a dedicated `component_catalog` context, organization-scoped catalog API, platform-managed global reference data, private catalog UI, normalized manufacturer/MPN uniqueness, audit events and HTTPS document-link metadata are being implemented on `codex/stage-4-component-catalog`. Binary document storage remains in Stage 8. Stage 4 is not complete until PostgreSQL migration and listed backend/frontend checks have been run and recorded.
 
 ## Stage 5 — Suppliers and price import
 
