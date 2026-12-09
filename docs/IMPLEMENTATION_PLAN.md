@@ -1,12 +1,12 @@
 # MachineCore — implementation stages and acceptance criteria
 
-Plan derived from `MEMS_MASTER_SPECIFICATION_v1.2.md`. Stage 0 was reviewed before business implementation began. Each implementation task uses a separate branch, focused commit, applicable checks and updated docs.
+Plan derived from `MEMS_MASTER_SPECIFICATION_v1.2.md`. The Stage 0 architecture baseline was approved by the product owner on 2026-12-08 after technical review; approved choices and deferred operational parameters are recorded in `docs/ARCHITECTURE_REVIEW.md`. Stage 1, Stage 2 and Stage 3 are implemented. Each implementation task uses a separate branch, focused commit, applicable checks and updated docs.
 
-## Stage 0 — Architecture and documentation (current)
+## Stage 0 — Architecture and documentation (approved)
 
 Deliver C4 context/container diagrams, conceptual PostgreSQL ERD, DDD model and context boundaries, tenant/access/session model, price import and SSRF design, repository and operations plans, contributor instructions and acceptance sequence.
 
-**Acceptance:** all requested architecture documents exist; key choices include rationale and alternatives; unresolved operator/product decisions are named; no business feature code is started; architecture is reviewed and approved before Stage 1.
+**Acceptance:** all requested architecture documents exist; key choices include rationale and alternatives; deferred operational parameters are named; architecture has been reviewed and approved. Stage 1 and Stage 2 predate that approval; Stage 3 implementation and acceptance followed it. Remaining operational parameters are gated before their relevant implementation or production deployment, as documented in the review checklist.
 
 ## Stage 1 — Technical foundation
 
@@ -22,17 +22,21 @@ Organization, User, membership, invitations, login/session, roles/permissions, a
 
 **Delivery:** implemented on `identity/stage-2`. Backend tests exercise verified-email login, two-organization authorization boundaries, invite hashing/acceptance/revocation, last-owner protection, audit append-only behavior and the absence of public signup. Tenant authorization for project records, files, and background jobs is added alongside those later stages.
 
-## Stage 3 — Projects and machine structure
+## Stage 3 — Projects and machine structure (implemented; acceptance checks passed)
 
 Organization-scoped projects, project members, status/archive, hierarchical nodes, moves and reusable templates.
 
 **Acceptance:** project belongs to exactly one organization; tree cannot cycle or cross projects; change history/audit exists; authorization and structure integrity checks pass.
 
-## Stage 4 — Component catalog
+**Delivery:** project and project membership models/API, optimistic project updates and archival, machine node creation/edit/move/subtree archival, organization-owned structural templates, and audit events are implemented on `codex/stage-3-projects`. The Polish UI supports project creation, metadata editing, assignments, machine tree changes and templates. Nine dedicated PostgreSQL API tests cover authorization, tenant scope, tree integrity/concurrent moves, archival, templates and transaction rollback. The full backend suite, Django checks, migration drift check, Ruff, frontend typecheck and ESLint pass. The local live UI was opened and verified in a browser. Stage 3 acceptance is complete.
+
+## Stage 4 — Component catalog (implemented; acceptance checks passed)
 
 Global reference and organization-private components, manufacturers, categories, units, parameters and component documents.
 
 **Acceptance:** private data remains tenant scoped; duplicate identity policy is explicit; component reuse does not merge project quantities or historical project data.
+
+**Delivery:** a dedicated `component_catalog` context, organization-scoped catalog API, platform-managed global reference data, private catalog UI with search/create/edit/archive, normalized manufacturer/MPN uniqueness, audit events and validated HTTPS document-link metadata are implemented on `codex/stage-4-component-catalog`. Duplicate identity applies only when both manufacturer and MPN are present; archived records retain their identity reservation. Migration `component_catalog.0002_remove_organizationcomponent_uniq_org_catalog_manufacturer_mpn_and_more` was applied to local PostgreSQL. Shared-reference reuse and separate tenant extensions are covered by API tests; the catalog owns no project quantities or historical cost data. All 26 backend tests, Django checks, migration drift check, Ruff, frontend ESLint/typecheck and production frontend build passed. Local frontend home/catalog and backend readiness smoke checks returned HTTP 200. Binary document storage remains in Stage 8. Stage 4 acceptance is complete.
 
 ## Stage 5 — Suppliers and price import
 
@@ -72,4 +76,4 @@ Security review, backup/restore drills, Hostinger deployment, TLS, monitoring, o
 
 ## Review gate and unresolved choices
 
-Before Stage 1: review this architecture and approve or revise the proposed session model, role matrix, RLS decision, file retention/limits, mail provider, cost/VAT policy, revision snapshot strategy, backup RPO/RTO and anticipated tenant/volume scale. Approval is required by the master specification; architecture work does not constitute that approval.
+Before additional business feature work: review the architecture checklist in `docs/ARCHITECTURE_REVIEW.md` and approve or revise the proposed session model, role matrix, RLS decision, file retention/limits, mail provider, cost/VAT policy, revision snapshot strategy, backup RPO/RTO and anticipated tenant/volume scale. Approval is required by the master specification; architecture work does not constitute that approval.

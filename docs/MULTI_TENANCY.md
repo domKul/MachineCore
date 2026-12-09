@@ -13,7 +13,9 @@ Status: mandatory design baseline. Shared PostgreSQL database and schema with `o
 
 Organization switching is an explicit backend-validated operation. A UI selection is not an authorization boundary. Background jobs persist organization and initiating actor IDs and revalidate the state at execution; they do not reuse request sessions.
 
-Stage 2 implementation: Django middleware reloads the session-selected active organization and active membership on every request. Organization-scoped API routes require that resolved organization to match the URL and check the required role. The switch endpoint accepts only organizations with an active membership. APIs for platform organization creation, member administration, invitations, and invite acceptance use the same session and role checks. Project and business-record scoping will be added with their respective stages.
+Stage 2 implementation: Django middleware reloads the session-selected active organization and active membership on every request. Organization-scoped API routes require that resolved organization to match the URL and check the required role. The switch endpoint accepts only organizations with an active membership. APIs for platform organization creation, member administration, invitations, and invite acceptance use the same session and role checks.
+
+Stage 3 implementation: project routes are nested under the active organization and query projects through that organization. Organization owners, admins and project managers can manage projects; other members see only projects where they have an active project membership. Project nodes are always resolved through both the authorized project and active organization. Project assignment rejects users without active membership in that organization. Organization-owned node templates can be applied only within the active organization to a project the user can edit. Moving nodes locks the project and validates the destination parent in the same project before committing.
 
 ## Enforcement layers
 

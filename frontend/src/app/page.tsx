@@ -28,6 +28,7 @@ type Member = {
   is_active: boolean;
 };
 type Invitation = { id: string; email: string; role: string; expires_at: string; accepted_at: string | null };
+type Project = { id: string; code: string; name: string; status: string; due_date: string | null; budget: string | null; budget_currency: string };
 
 const roleLabels: Record<string, string> = {
   owner: "Właściciel",
@@ -46,6 +47,7 @@ export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -53,6 +55,10 @@ export default function Home() {
   const [orgSlug, setOrgSlug] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("engineer");
+  const [projectCode, setProjectCode] = useState("");
+  const [projectName, setProjectName] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const loadSession = useCallback(async () => {
     setLoading(true);
@@ -61,6 +67,11 @@ export default function Home() {
       setSession(current);
       setError("");
       const active = current.organizations.find((organization) => organization.is_current);
+      if (active) {
+        setProjects(await apiRequest<Project[]>(`/api/v1/organizations/${active.id}/projects/`));
+      } else {
+        setProjects([]);
+      }
       if (active && ["owner", "admin"].includes(active.role)) {
         const [memberRows, inviteRows] = await Promise.all([
           apiRequest<Member[]>(`/api/v1/organizations/${active.id}/members/`),
@@ -123,6 +134,25 @@ export default function Home() {
     }
   }
 
+  async function createProject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const active = session?.organizations.find((organization) => organization.is_current);
+    if (!active) return;
+    setError("");
+    try {
+      const created = await apiRequest<Project>(`/api/v1/organizations/${active.id}/projects/`, {
+        method: "POST",
+        body: JSON.stringify({ code: projectCode, name: projectName }),
+      });
+      setProjectCode("");
+      setProjectName("");
+      setNotice(`Utworzono projekt ${created.code}.`);
+      await loadSession();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Nie udało się utworzyć projektu.");
+    }
+  }
+
   async function inviteMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const active = session?.organizations.find((organization) => organization.is_current);
@@ -179,10 +209,12 @@ export default function Home() {
 
   const activeOrganization = session.organizations.find((organization) => organization.is_current);
   const canManage = Boolean(activeOrganization && ["owner", "admin"].includes(activeOrganization.role));
+  const canCreateProject = Boolean(activeOrganization && ["owner", "admin", "project_manager"].includes(activeOrganization.role));
 
   return (
     <main className="app-shell">
       <header className="topbar">
+        <button className="sidebar-toggle" type="button" aria-label={sidebarOpen ? "Zamknij menu" : "Otwórz menu"} aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((open) => !open)}>☰</button>
         <Link className="brand" href="/" aria-label="MachineCore — strona główna">
           <span className="brand-mark" aria-hidden="true">M</span><span>MachineCore</span>
         </Link>
@@ -192,12 +224,34 @@ export default function Home() {
         </div>
       </header>
 
+      <div className="app-layout">
+      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`} aria-label="Nawigacja przestrzeni">
+        <div className="sidebar-organization">
+          <span className="organization-monogram" aria-hidden="true">{activeOrganization?.name.slice(0, 1).toUpperCase() ?? "M"}</span>
+          <span><small>ORGANIZACJA</small><strong>{activeOrganization?.name ?? "Twoje konto"}</strong></span>
+          <span className="sidebar-chevron" aria-hidden="true">⌄</span>
+        </div>
+        <a className="sidebar-link sidebar-link-active" href="#organizations" onClick={() => setSidebarOpen(false)}><span aria-hidden="true">▦</span> Organizacje</a>
+        <div className="sidebar-section-heading"><span>PROJEKTY</span></div>
+        <Link className="sidebar-link" href="/catalog" onClick={() => setSidebarOpen(false)}><span aria-hidden="true">▤</span> Katalog komponentów</Link>
+        <nav className="project-tree-list" id="projects" aria-label="Projekty organizacji">
+          {projects.length === 0 ? <p className="project-tree-empty">Brak aktywnych projektów</p> : projects.map((project) => (
+            <Link className="project-tree-link" href={`/projects/${project.id}`} key={project.id} onClick={() => setSidebarOpen(false)}>
+              <span aria-hidden="true">⌁</span><span>{project.code}</span>
+            </Link>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <a className="sidebar-link" href="#settings" onClick={() => { setSettingsOpen(true); setSidebarOpen(false); }}><span aria-hidden="true">⚙</span> Ustawienia i dostęp</a>
+          <div className="sidebar-user"><span className="avatar">{(session.user.first_name || session.user.email).slice(0, 1).toUpperCase()}</span><span><strong>{session.user.first_name || "Twoje konto"}</strong><small>{activeOrganization ? roleLabels[activeOrganization.role] ?? activeOrganization.role : session.user.email}</small></span></div>
+        </div>
+      </aside>
       <section className="workspace">
         <div className="page-heading">
           <div>
-            <p className="eyebrow">Tożsamość i dostęp</p>
-            <h1>Twoje organizacje</h1>
-            <p className="intro">Wybierz aktywną organizację, aby pracować w jej przestrzeni.</p>
+            <p className="eyebrow">Przestrzeń robocza</p>
+            <h1>Organizacje</h1>
+            <p className="intro">Wybierz organizację, aby przejść do jej pracy i projektów.</p>
           </div>
           <span className="locale-chip">pl-PL · Europe/Warsaw · PLN</span>
         </div>
@@ -205,6 +259,8 @@ export default function Home() {
         {error && <p className="notice notice-error" role="alert">{error}</p>}
         {notice && <p className="notice notice-success" role="status">{notice}</p>}
 
+        <section id="organizations" aria-label="Organizacje">
+        <div className="section-title"><div><h2>Twoje organizacje</h2><p>Przełącz aktywną przestrzeń roboczą</p></div><span className="count-chip">{session.organizations.length} {session.organizations.length === 1 ? "organizacja" : "organizacje"}</span></div>
         <div className="org-grid">
           {session.organizations.map((organization) => (
             <button
@@ -228,7 +284,28 @@ export default function Home() {
             </div>
           )}
         </div>
+        </section>
 
+        <section id="projects-list" aria-label="Projekty">
+          <div className="section-title"><div><h2>Projekty</h2><p>{activeOrganization ? `Projekty organizacji ${activeOrganization.name}` : "Najpierw wybierz aktywną organizację"}</p></div><span className="count-chip">{projects.length} {projects.length === 1 ? "projekt" : "projektów"}</span></div>
+          {canCreateProject && <form className="project-create-form" onSubmit={createProject}>
+            <label>Kod projektu<input value={projectCode} onChange={(event) => setProjectCode(event.target.value)} required maxLength={64} placeholder="np. MC-2026-01" /></label>
+            <label>Nazwa projektu<input value={projectName} onChange={(event) => setProjectName(event.target.value)} required maxLength={200} placeholder="np. Linia pakująca" /></label>
+            <button className="button button-primary" type="submit">Utwórz projekt</button>
+          </form>}
+          <div className="project-card-grid">
+            {projects.map((project) => <Link className="project-card" href={`/projects/${project.id}`} key={project.id}>
+              <span className="project-card-mark" aria-hidden="true">{project.code.slice(0, 1)}</span>
+              <span className="project-card-copy"><strong>{project.name}</strong><small>{project.code} · {project.status === "draft" ? "Szkic" : project.status === "active" ? "W realizacji" : project.status}</small></span>
+              <span className="project-card-arrow" aria-hidden="true">→</span>
+            </Link>)}
+            {projects.length === 0 && <div className="empty-card"><strong>Nie ma jeszcze projektów</strong><p>Utwórz projekt, aby rozpocząć budowę struktury maszyny.</p></div>}
+          </div>
+        </section>
+
+        <details className="settings-disclosure" id="settings" open={settingsOpen} onToggle={(event) => setSettingsOpen(event.currentTarget.open)}>
+        <summary><span className="settings-symbol" aria-hidden="true">⚙</span><span><strong>Ustawienia i dostęp</strong><small>Zarządzaj kontem, organizacją i członkami</small></span><span className="disclosure-chevron" aria-hidden="true">⌄</span></summary>
+        <div className="settings-content">
         {session.user.is_staff && (
           <section className="panel" aria-labelledby="create-org-title">
             <div className="panel-heading">
@@ -286,12 +363,16 @@ export default function Home() {
             </div>}
           </section>
         )}
+        {!canManage && !session.user.is_staff && <p className="settings-hint">Ustawieniami tej organizacji zarządza jej administrator.</p>}
+        </div>
+        </details>
 
         <section className="security-note">
           <span className="security-icon" aria-hidden="true">✓</span>
           <p>Aktywna organizacja jest weryfikowana przez serwer przy każdym żądaniu.</p>
         </section>
       </section>
+      </div>
       <footer>MachineCore · bezpieczna przestrzeń pracy inżynierskiej</footer>
     </main>
   );

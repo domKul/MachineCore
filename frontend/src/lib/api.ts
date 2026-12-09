@@ -40,7 +40,12 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   });
   const payload = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
-    const detail = payload?.detail ?? payload?.password?.[0] ?? payload?.email?.[0] ?? "Wystąpił błąd.";
+    const fieldError = payload && typeof payload === "object"
+      ? Object.values(payload as Record<string, unknown>)
+          .flatMap((value) => Array.isArray(value) ? value : [value])
+          .find((value) => typeof value === "string")
+      : undefined;
+    const detail = typeof payload?.detail === "string" ? payload.detail : typeof fieldError === "string" ? fieldError : "Wystąpił błąd.";
     throw new ApiError(String(detail), response.status);
   }
   return payload as T;

@@ -34,4 +34,6 @@ urlpatterns = [
     path("healthz/ready", ready_health, name="health-ready"),
     path("api/v1/status", api_status, name="api-status"),
     path("api/v1/", include("identity.urls")),
+    path("api/v1/organizations/<uuid:organization_id>/projects/", include("projects.urls")),
+    path("api/v1/organizations/<uuid:organization_id>/catalog/", include("component_catalog.urls")),
 ]
