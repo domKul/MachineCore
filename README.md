@@ -1,16 +1,16 @@
 # MachineCore
 
-MachineCore is a Polish-first engineering management system for industrial machinery. The repository contains the product specification, the proposed architecture awaiting review, plus the Stage 1 technical foundation and Stage 2 identity and organization foundation.
+MachineCore is a Polish-first engineering management system for industrial machinery. The authoritative product requirements are in `MEMS_MASTER_SPECIFICATION_v2.0.md`.
 
 ## Project documents
 
-- [Master specification](MEMS_MASTER_SPECIFICATION_v1.2.md)
+- [Master specification v2.0](MEMS_MASTER_SPECIFICATION_v2.0.md)
 - [Architecture and C4 diagrams](docs/ARCHITECTURE.md)
 - [DDD domain model](docs/DOMAIN_MODEL.md)
 - [PostgreSQL schema and ERD](docs/DATABASE_SCHEMA.md)
 - [Multi-tenant isolation](docs/MULTI_TENANCY.md)
 - [Security design](docs/SECURITY.md)
-- [Price import](docs/PRICE_IMPORT.md)
+- [Price import architecture](docs/PRICE_IMPORT.md) — legacy design; reconcile with v2.0 before implementing price AI
 - [Testing strategy](docs/TESTING.md)
 - [Coding standards](docs/CODING_STANDARDS.md)
 - [Deployment, CI/CD and recovery](docs/DEPLOYMENT.md)
@@ -18,12 +18,12 @@ MachineCore is a Polish-first engineering management system for industrial machi
 - [Architecture review checklist](docs/ARCHITECTURE_REVIEW.md)
 - [Project Engineering](docs/PROJECTS.md)
 
-## Proposed repository layout
+## Repository layout
 
 ```text
 MachineCore/
   AGENTS.md
-  MEMS_MASTER_SPECIFICATION_v1.2.md
+  MEMS_MASTER_SPECIFICATION_v2.0.md
   README.md
   docker-compose.yml
   .env.example
@@ -35,12 +35,16 @@ MachineCore/
   storage/                 # runtime volume only; user files are never committed
 ```
 
-This is the target layout, not a claim that the application stack exists. Stage 1 starts only after the Stage 0 architecture review and approval described in `docs/IMPLEMENTATION_PLAN.md`.
+The technical foundation uses a Next.js frontend, Django backend and PostgreSQL in a Docker Compose modular monolith. Product-specific stages follow the v2.0 implementation plan.
 
 ## Local development
 
-Copy `.env.example` to `.env`, then run `docker compose up --build`. Apply schema updates with `docker compose exec backend python manage.py migrate`. The frontend is available at `http://localhost:3000`; backend readiness and liveness are at `http://localhost:8001/healthz/ready` and `/healthz/live` by default (override with `MACHINECORE_BACKEND_PORT`). The database is reachable only inside the Compose network. To create the first platform administrator, run `docker compose exec backend python manage.py createsuperuser`; after login, the administrator can create the first organization. Public signup is disabled; new users join by invitation.
+1. Copy `.env.example` to `.env` and set a local `POSTGRES_PASSWORD`.
+2. Start the development stack with `docker compose up --build`.
+3. Apply database migrations with `docker compose exec backend python manage.py migrate`.
+
+The frontend is available at `http://localhost:3000`; backend readiness and liveness are at `http://localhost:8001/healthz/ready` and `/healthz/live` (override with `MACHINECORE_BACKEND_PORT`). PostgreSQL is reachable only inside the Compose network. No production deployment is configured by default. Keep `.env` and runtime data out of Git.
 
 ## Status
 
-Stage 0 architecture is approved. Stages 1–3 are implemented, and Stage 4 component catalog acceptance checks passed on `codex/stage-4-component-catalog`. Stage 2 includes verified-email login, Django session authentication, organization membership and switching, role-managed invitations, password recovery, and audit events. See the implementation plan for stage status.
+Stage 1 is the technical foundation. The v2.0 plan is the source of truth for the new product sequence; older implementation documents must be reconciled before their business designs are reused.
