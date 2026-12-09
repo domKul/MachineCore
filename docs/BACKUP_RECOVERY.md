@@ -1,6 +1,6 @@
 # MachineCore — backup and recovery plan
 
-Status: Stage 0 operating proposal. Production backup is required before customer data is accepted. Exact retention, provider, RPO and RTO need operator approval before production deployment.
+Status: Stage 0 recovery architecture accepted on 2026-12-09. Production backup is required before customer data is accepted. Exact retention, provider, RPO and RTO need operator approval before production deployment.
 
 ## Data to protect
 

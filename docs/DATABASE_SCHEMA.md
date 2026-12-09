@@ -1,6 +1,6 @@
 # MachineCore — PostgreSQL ERD proposal for v2.0
 
-Status: conceptual Stage 0 schema for review, not a migration plan. Tenant-owned rows carry `organization_id`, including rows whose tenant could otherwise be inferred. Use UUIDs for external business identifiers and UTC timestamps at rest.
+Status: conceptual v2.0 Stage 0 schema approved on 2026-12-09; this is not a migration plan. Tenant-owned rows carry `organization_id`, including rows whose tenant could otherwise be inferred. Use UUIDs for external business identifiers and UTC timestamps at rest.
 
 ## ERD
 

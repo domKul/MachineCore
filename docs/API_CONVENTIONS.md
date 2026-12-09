@@ -1,6 +1,6 @@
 # MachineCore — API conventions
 
-Status: Stage 0 contract proposal. REST endpoints use `/api/v1/`; health probes remain outside the authenticated API. The OpenAPI schema is the API source of truth once endpoints are implemented.
+Status: Stage 0 API contract baseline accepted on 2026-12-09. REST endpoints use `/api/v1/`; health probes remain outside the authenticated API. The OpenAPI schema is the API source of truth once endpoints are implemented.
 
 ## Authentication and request context
 

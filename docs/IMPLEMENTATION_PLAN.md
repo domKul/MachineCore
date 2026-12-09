@@ -1,14 +1,14 @@
 # MachineCore — implementation stages and acceptance criteria
 
-Plan for `MEMS_MASTER_SPECIFICATION_v2.0.md`. Use one dedicated branch per stage and update its owning docs. Stage 1 technical foundation is complete. This branch prepares the v2.0 Stage 0 architecture review; do not begin product feature implementation until the product owner approves it.
+Plan for `MEMS_MASTER_SPECIFICATION_v2.0.md`. Use one dedicated branch per stage and update its owning docs. Stage 0 architecture is approved and Stage 1 technical foundation is complete.
 
-## Stage 0 — Architecture and UX (review required)
+## Stage 0 — Architecture and UX (approved)
 
 Prepare C4 diagrams, PostgreSQL ERD, pragmatic DDD context map and dependency rules, organization/project permission model, navigation/map UX, project/folder creation flow, file lifecycle, manual price AI threat model, test strategy, repository docs, deployment and backup/recovery plan. Record decisions, alternatives, risks and items requiring approval.
 
 **Acceptance:** v2.0 architecture and UX are documented coherently, open decisions are visible, and the product owner explicitly approves the baseline before business feature work.
 
-**Current delivery:** architecture documents have been reconciled with v2.0 in the Stage 0 branch. Product-owner approval remains outstanding.
+**Delivery:** approved by the product owner on 2026-12-09. Review package and DDD proposal are on `codex/stage-0-v2-architecture`; remaining operational choices are gated before their relevant stages.
 
 ## Stage 1 — Technical foundation (complete)
 

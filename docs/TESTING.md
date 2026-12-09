@@ -1,6 +1,6 @@
 # MachineCore — test and quality strategy for v2.0
 
-Status: architecture plan. Test behavior and security boundaries rather than implementation details. Use PostgreSQL for integration tests; SQLite is not a substitute for PostgreSQL constraints or transactions.
+Status: v2.0 test strategy accepted on 2026-12-09. Test behavior and security boundaries rather than implementation details. Use PostgreSQL for integration tests; SQLite is not a substitute for PostgreSQL constraints or transactions.
 
 ## Test layers
 

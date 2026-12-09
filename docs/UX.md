@@ -1,6 +1,6 @@
 # MachineCore — UX structure for v2.0
 
-Status: Stage 0 interaction proposal. Desktop browser is primary, tablet/phone supported. User-facing text is Polish (`pl-PL`); controls are keyboard accessible and expose loading, empty, error and success states.
+Status: Stage 0 interaction baseline approved on 2026-12-09. Desktop browser is primary, tablet/phone supported. User-facing text is Polish (`pl-PL`); controls are keyboard accessible and expose loading, empty, error and success states.
 
 ## App shell
 

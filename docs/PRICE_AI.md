@@ -1,6 +1,6 @@
 # MachineCore — manual price AI architecture
 
-Status: Stage 0 proposal. The only required AI use case is user-initiated price proposals for linked items in one selected folder. This replaces the supplier-offer and scheduled-import design in `PRICE_IMPORT.md`; no automation is implicit.
+Status: Stage 0 architecture accepted on 2026-12-09. The only required AI use case is user-initiated price proposals for linked items in one selected folder. Exact provider limits and spend budget remain gated before Stage 6. This replaces the supplier-offer and scheduled-import design in `PRICE_IMPORT.md`; no automation is implicit.
 
 ## Ownership and dependencies
 

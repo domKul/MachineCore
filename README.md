@@ -64,4 +64,4 @@ The frontend is available at `http://localhost:3000`; backend readiness and live
 
 ## Status
 
-Stage 1 technical foundation is complete. The v2.0 Stage 0 architecture proposal is being reviewed; product feature work waits for its approval. See `docs/IMPLEMENTATION_PLAN.md` and `docs/ARCHITECTURE_REVIEW.md`.
+Stage 0 architecture is approved and Stage 1 technical foundation is complete. Stage 2 accounts and organizations is next. See `docs/IMPLEMENTATION_PLAN.md` and `docs/ARCHITECTURE_REVIEW.md`.

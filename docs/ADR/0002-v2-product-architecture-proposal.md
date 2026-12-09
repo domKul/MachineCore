@@ -1,6 +1,6 @@
 # ADR 0002: MachineCore v2.0 product architecture
 
-- **Status:** Proposed — awaiting product-owner approval
+- **Status:** Accepted by product owner on 2026-12-09
 - **Date:** 2026-12-09
 - **Context:** The v2.0 master specification replaces v1.2's machine-specific engineering, procurement and scheduled price-import model with generic projects/folders/tasks, a reusable component catalog, files/notes and one manually triggered AI price proposal workflow.
 
@@ -22,4 +22,4 @@ The role matrix, project access default, file limits/retention/scanning, SMTP pr
 
 ## Approval
 
-Pending. See `docs/ARCHITECTURE_REVIEW.md` for the decision checklist and risk register.
+Accepted. Operational parameters remain open as listed in `docs/ARCHITECTURE_REVIEW.md`; resolve each before the stage that depends on it.

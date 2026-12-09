@@ -1,6 +1,6 @@
 # MachineCore — DDD model for v2.0
 
-Status: proposed Stage 0 model; review with `docs/ARCHITECTURE_REVIEW.md` before feature implementation. Names describe domain ownership, not a requirement for a heavyweight framework or one Python package per noun.
+Status: Stage 0 DDD model approved on 2026-12-09. Names describe domain ownership, not a requirement for a heavyweight framework or one Python package per noun.
 
 ## Bounded contexts
 

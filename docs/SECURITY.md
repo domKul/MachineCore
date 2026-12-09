@@ -1,6 +1,6 @@
 # MachineCore — security design for v2.0
 
-Status: architecture baseline for review. Threat-model and verify each implementation before production. Tenant boundaries apply to every API, file and background operation.
+Status: v2.0 architecture baseline accepted on 2026-12-09. Threat-model and verify each implementation before production. Tenant boundaries apply to every API, file and background operation.
 
 ## Identity, sessions and authorization
 

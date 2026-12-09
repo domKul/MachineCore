@@ -1,6 +1,6 @@
 # MachineCore — v2.0 architecture review
 
-Status: **proposed; product-owner approval required**. The previously approved v1.2 architecture does not approve the changed v2.0 business model. This review package is limited to Stage 0 and contains no business feature implementation.
+Status: **approved by the product owner on 2026-12-09**. This v2.0 baseline replaces the business architecture previously reviewed against v1.2. Operational values listed below remain gated until their relevant implementation/production stage.
 
 ## Coverage
 
@@ -37,7 +37,7 @@ Status: **proposed; product-owner approval required**. The previously approved v
 
 ## Decisions requiring product-owner confirmation
 
-Please accept or amend these before Stage 2 feature implementation:
+The product owner accepted the proposed baseline. These detailed operating choices remain open and must be resolved at the listed gate; they do not block account/organization work:
 
 1. **Role matrix:** approve or amend this proposal. Platform administrator is separate from all company roles and has no default access to customer data.
 
@@ -52,8 +52,8 @@ Please accept or amend these before Stage 2 feature implementation:
    | Permanently erase business data | No ordinary role; separate controlled retention procedure |  |  |  |  |
 
    Project membership is proposed to narrow an organization role's project access, never grant capabilities beyond it. Confirm whether it may also assign a narrower per-project role. Confirm whether project managers may invite project members or only company admins may do so.
-2. **Project access default:** whether every active organization member can see all projects unless a project membership restricts access, or whether projects are private unless explicitly assigned.
-3. **Map layout:** one shared project layout for all authorized editors (recommended), including whether observers may drag nodes locally without saving.
+2. **Project access default (resolve before Stage 3):** preferred default is that active organization members can see projects unless an explicit restricted-project setting requires membership. Project membership can narrow organization access but cannot grant a stronger role.
+3. **Map layout (resolve during Stage 3 UX):** one shared project layout for authorized editors; observers are read-only and cannot save movement.
 4. **RLS:** keep disabled initially and require application checks; decide later only after dedicated PostgreSQL transaction/connection tests.
 5. **File operations:** approve a private VPS volume as initial target; choose maximum file size, per-organization quota, retention/deletion window, preview allowlist and whether antivirus scanning is mandatory before upload activation.
 6. **AI integration:** approve OpenAI as preferred configurable provider or name another; choose maximum items/job, page bytes, timeout, retries and spend budget before Stage 6. Confirm manual approval for every accepted price (spec default).
@@ -72,8 +72,7 @@ Please accept or amend these before Stage 2 feature implementation:
 
 ## Approval record
 
-- Approval state: **pending**.
-- Approved scope: Stage 1 technical foundation only, on `codex/stage-1-v2-foundation`.
-- Proposed v2.0 baseline branch: `codex/stage-0-v2-architecture`.
-- Product-owner approval/date: pending.
-- Conditions or amendments: pending.
+- Approval state: **approved**.
+- Approved scope: v2.0 Stage 0 architecture baseline, DDD context map, proposed organization role matrix, UX structure, file/AI/security boundaries, test strategy and operational plan.
+- Product-owner approval/date: user accepted on 2026-12-09.
+- Conditions: resolve remaining operational parameters before the implementation stages identified above; no production deployment until backup, security and recovery gates pass.

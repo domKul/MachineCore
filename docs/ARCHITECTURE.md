@@ -1,6 +1,6 @@
 # MachineCore — architecture proposal for v2.0
 
-Status: Stage 0 proposal; product-owner review required before business feature implementation. The approved technical foundation is a single deployable modular monolith using Next.js, Django/DRF and PostgreSQL. This proposal replaces the v1.2 business architecture.
+Status: Stage 0 baseline approved by the product owner on 2026-12-09. The system is a single deployable modular monolith using Next.js, Django/DRF and PostgreSQL. This v2.0 baseline replaces the v1.2 business architecture.
 
 ## Goals and constraints
 
