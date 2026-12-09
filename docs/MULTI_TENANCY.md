@@ -22,9 +22,9 @@ Organization switching is an explicit backend-validated operation. Client-suppli
 - **AI jobs:** persist organization, project, folder, requester and item IDs. Worker reloads rows and revalidates current access/state; it never trusts raw UUIDs alone or reuses a browser session.
 - **Audit:** record role changes, invitations, access denials and high-risk changes without leaking secret values or page content.
 
-## Role and project scope proposal
+## Role and project scope
 
-The role matrix is not yet approved. Proposed organization roles are owner, administrator, project manager, editor and observer; platform administrator is a separate platform capability with no default customer-data access. Owners/admins manage company and members. Project managers manage assigned project metadata/folders and content. Editors change content in assigned projects but do not manage members or project structure. Observers read only. Owner/admin retain company-wide project access. The detailed action matrix and questions about project membership are in `ARCHITECTURE_REVIEW.md`.
+The v2.0 role matrix is approved. Organization roles are owner, administrator, project manager, editor and observer. Owners/admins manage company settings, members and invitations. Project managers manage assigned projects and their folders; editors change allowed content in assigned projects but do not manage members or project structure; observers read only. Project scope and feature permissions are enforced in the relevant use cases. A platform administrator is a separate platform capability and has no default access to customer data. Creating a company provisions an owner invitation instead of granting the platform administrator company membership.
 
 An organization role sets maximum capability. Project membership may narrow which projects are visible/editable but cannot grant a capability the organization role lacks. Whether projects default to visible to all organization members or require explicit assignment remains an approval choice.
 

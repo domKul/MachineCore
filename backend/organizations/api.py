@@ -1,0 +1,200 @@
+from rest_framework import status
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import ValidationError as ApiValidationError
+from rest_framework.permissions import IsAdminUser, IsAuthenticated
+from rest_framework.response import Response
+
+from organizations.application.access import (
+    membership_for,
+    require_active_context,
+    require_company_admin,
+)
+from organizations.application.audit import record_event
+from organizations.application.invitations import (
+    create_invitation,
+    resend_invitation,
+    revoke_invitation,
+)
+from organizations.application.memberships import update_membership
+from organizations.application.organizations import (
+    create_organization_for_platform_admin,
+    update_organization,
+)
+from organizations.models import OrganizationInvitation, OrganizationMembership
+from organizations.serializers import (
+    OrganizationInvitationCreateSerializer,
+    OrganizationInvitationSerializer,
+    OrganizationMembershipSerializer,
+    OrganizationMembershipUpdateSerializer,
+    OrganizationSummarySerializer,
+    OrganizationUpdateSerializer,
+    PlatformOrganizationCreateSerializer,
+)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def organization_list_view(request):
+    memberships = OrganizationMembership.objects.filter(
+        user=request.user,
+        is_active=True,
+        organization__is_active=True,
+    ).select_related("organization")
+    organizations = []
+    for membership in memberships:
+        organizations.append(
+            {
+                **OrganizationSummarySerializer(membership.organization).data,
+                "role": membership.role,
+            }
+        )
+    active_id = request.session.get("active_organization_id")
+    if active_id and not memberships.filter(organization_id=active_id).exists():
+        request.session.pop("active_organization_id", None)
+        active_id = None
+    return Response({"active_organization_id": active_id, "organizations": organizations})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def organization_switch_view(request):
+    organization_id = request.data.get("organization_id")
+    if not organization_id:
+        raise ApiValidationError({"organization_id": "Wybierz firmę."})
+    membership = membership_for(request.user, organization_id)
+    request.session.cycle_key()
+    request.session["active_organization_id"] = str(membership.organization_id)
+    record_event(
+        organization=membership.organization,
+        actor=request.user,
+        action="organization.switched",
+        target_type="organization",
+        target_id=membership.organization_id,
+    )
+    return Response({"organization": OrganizationSummarySerializer(membership.organization).data})
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminUser])
+def platform_organization_create_view(request):
+    payload = PlatformOrganizationCreateSerializer(data=request.data)
+    payload.is_valid(raise_exception=True)
+    organization = create_organization_for_platform_admin(
+        actor=request.user,
+        name=payload.validated_data["name"],
+        owner_email=payload.validated_data["owner_email"],
+    )
+    return Response(
+        {
+            "organization": OrganizationSummarySerializer(organization).data,
+            "owner_invitation_sent": True,
+        },
+        status=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(["GET", "PATCH"])
+@permission_classes([IsAuthenticated])
+def active_organization_view(request):
+    context = require_active_context(request)
+    if request.method == "GET":
+        data = OrganizationSummarySerializer(context.organization).data
+        data["role"] = context.membership.role
+        return Response(data)
+    require_company_admin(context)
+    payload = OrganizationUpdateSerializer(data=request.data, partial=True)
+    payload.is_valid(raise_exception=True)
+    organization = update_organization(
+        organization=context.organization,
+        actor=request.user,
+        changes=payload.validated_data,
+    )
+    data = OrganizationSummarySerializer(organization).data
+    data["role"] = context.membership.role
+    return Response(data)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def organization_member_list_view(request):
+    context = require_active_context(request)
+    require_company_admin(context)
+    members = OrganizationMembership.objects.filter(
+        organization=context.organization
+    ).select_related("user")
+    return Response({"members": OrganizationMembershipSerializer(members, many=True).data})
+
+
+@api_view(["PATCH", "DELETE"])
+@permission_classes([IsAuthenticated])
+def organization_member_detail_view(request, membership_id):
+    context = require_active_context(request)
+    require_company_admin(context)
+    if request.method == "DELETE":
+        membership = update_membership(
+            organization=context.organization,
+            actor=request.user,
+            membership_id=membership_id,
+            is_active=False,
+        )
+        if membership.user_id == request.user.pk:
+            request.session.pop("active_organization_id", None)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    payload = OrganizationMembershipUpdateSerializer(data=request.data)
+    payload.is_valid(raise_exception=True)
+    membership = update_membership(
+        organization=context.organization,
+        actor=request.user,
+        membership_id=membership_id,
+        **payload.validated_data,
+    )
+    return Response(OrganizationMembershipSerializer(membership).data)
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def organization_invitation_list_view(request):
+    context = require_active_context(request)
+    require_company_admin(context)
+    if request.method == "GET":
+        invitations = OrganizationInvitation.objects.filter(
+            organization=context.organization
+        ).select_related("created_by")
+        return Response(
+            {"invitations": OrganizationInvitationSerializer(invitations, many=True).data}
+        )
+    payload = OrganizationInvitationCreateSerializer(data=request.data)
+    payload.is_valid(raise_exception=True)
+    invitation = create_invitation(
+        organization=context.organization,
+        actor=request.user,
+        **payload.validated_data,
+    )
+    return Response(
+        OrganizationInvitationSerializer(invitation).data,
+        status=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def organization_invitation_revoke_view(request, invitation_id):
+    context = require_active_context(request)
+    revoke_invitation(
+        organization=context.organization,
+        actor=request.user,
+        invitation_id=invitation_id,
+    )
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def organization_invitation_resend_view(request, invitation_id):
+    context = require_active_context(request)
+    resend_invitation(
+        organization=context.organization,
+        actor=request.user,
+        invitation_id=invitation_id,
+    )
+    return Response({"status": "sent"}, status=status.HTTP_202_ACCEPTED)

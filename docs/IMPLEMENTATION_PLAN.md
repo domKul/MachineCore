@@ -24,6 +24,8 @@ Email/password login, email confirmation, reset/change password, invitations, or
 
 **Acceptance:** public signup remains disabled; invitations are one-time, hashed, expiring and revocable; server authorization prevents cross-organization reads/writes; the approved role matrix is implemented and tested.
 
+**Delivery:** completed on `codex/stage-2-accounts-organizations`. Django session/CSRF authentication, verified email and password flows, organization switching, roles, membership management and invitation lifecycle are implemented. Platform administrators provision a company by inviting its owner and receive no company membership by default. Backend tests cover invitation hashing/single-use, email verification, owner-role protections, platform provisioning isolation and cross-tenant access.
+
 ## Stage 3 — Projects, folders, tasks and map
 
 Create projects with any number of user-named folders, folder task lists, project navigation and React Flow map. Calculate progress from active tasks and persist shared map positions in PostgreSQL.

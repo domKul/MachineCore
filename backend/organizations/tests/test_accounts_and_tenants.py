@@ -1,0 +1,146 @@
+import hashlib
+import re
+
+import pytest
+from django.core import mail
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.test import override_settings
+from rest_framework.test import APIClient
+
+from organizations.application.invitations import accept_invitation, create_invitation, verify_email
+from organizations.application.memberships import update_membership
+from organizations.application.organizations import create_organization_for_platform_admin
+from organizations.models import Organization, OrganizationInvitation, OrganizationMembership
+from users.models import User
+
+
+@pytest.fixture
+def owner_and_organization(db):
+    owner = User.objects.create_user(
+        email="owner@example.com", password="a-strong-password", is_active=True
+    )
+    organization = Organization.objects.create(name="Fabryka", slug="fabryka")
+    membership = OrganizationMembership.objects.create(
+        organization=organization, user=owner, role=OrganizationMembership.Role.OWNER
+    )
+    return owner, organization, membership
+
+
+@pytest.mark.django_db
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+def test_invitation_is_hashed_single_use_and_activates_only_after_email_verification(
+    owner_and_organization, django_capture_on_commit_callbacks
+):
+    owner, organization, _ = owner_and_organization
+    with django_capture_on_commit_callbacks(execute=True):
+        invitation = create_invitation(
+            organization=organization,
+            actor=owner,
+            email="New.User@example.com",
+            role=OrganizationMembership.Role.EDITOR,
+        )
+
+    assert invitation.email == "new.user@example.com"
+    assert len(mail.outbox) == 1
+    raw_invitation_token = re.search(r"token=([^\s]+)", mail.outbox[0].body).group(1)
+    assert invitation.token_hash == hashlib.sha256(raw_invitation_token.encode()).hexdigest()
+    assert raw_invitation_token not in invitation.token_hash
+
+    with django_capture_on_commit_callbacks(execute=True):
+        _invitation, invited_user = accept_invitation(
+            token=raw_invitation_token,
+            actor=None,
+            password="another-strong-password",
+        )
+    assert invited_user is not None
+    assert invited_user.is_active is False
+    assert not OrganizationMembership.objects.filter(user=invited_user).exists()
+
+    raw_verification_token = re.search(r"token=([^\s]+)", mail.outbox[1].body).group(1)
+    verified_user = verify_email(token=raw_verification_token)
+    assert verified_user.is_active is True
+    membership = OrganizationMembership.objects.get(user=verified_user, organization=organization)
+    assert membership.role == OrganizationMembership.Role.EDITOR
+
+    with pytest.raises(ValidationError):
+        accept_invitation(token=raw_invitation_token, actor=None)
+    with pytest.raises(ValidationError):
+        verify_email(token=raw_verification_token)
+
+
+@pytest.mark.django_db
+def test_only_owner_can_be_demoted_and_last_owner_is_protected(owner_and_organization):
+    owner, organization, membership = owner_and_organization
+
+    with pytest.raises(ValidationError, match="ostatniego właściciela"):
+        update_membership(
+            organization=organization,
+            actor=owner,
+            membership_id=membership.id,
+            role=OrganizationMembership.Role.ADMIN,
+        )
+
+
+@pytest.mark.django_db
+def test_company_admin_cannot_assign_owner_role(owner_and_organization):
+    _owner, organization, _owner_membership = owner_and_organization
+    admin = User.objects.create_user(
+        email="admin@example.com", password="a-strong-password", is_active=True
+    )
+    OrganizationMembership.objects.create(
+        organization=organization, user=admin, role=OrganizationMembership.Role.ADMIN
+    )
+    editor = User.objects.create_user(
+        email="editor@example.com", password="a-strong-password", is_active=True
+    )
+    editor_membership = OrganizationMembership.objects.create(
+        organization=organization, user=editor, role=OrganizationMembership.Role.EDITOR
+    )
+
+    with pytest.raises(PermissionDenied):
+        update_membership(
+            organization=organization,
+            actor=admin,
+            membership_id=editor_membership.id,
+            role=OrganizationMembership.Role.OWNER,
+        )
+
+
+@pytest.mark.django_db
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+def test_platform_admin_provisions_company_without_customer_data_membership(
+    django_capture_on_commit_callbacks,
+):
+    platform_admin = User.objects.create_superuser(
+        email="platform@example.com", password="a-strong-password"
+    )
+
+    with django_capture_on_commit_callbacks(execute=True):
+        organization = create_organization_for_platform_admin(
+            actor=platform_admin,
+            name="Nowa firma",
+            owner_email="owner@customer.example",
+        )
+
+    assert not OrganizationMembership.objects.filter(
+        organization=organization, user=platform_admin
+    ).exists()
+    invitation = OrganizationInvitation.objects.get(organization=organization)
+    assert invitation.email == "owner@customer.example"
+    assert invitation.role == OrganizationMembership.Role.OWNER
+    assert len(mail.outbox) == 1
+
+
+@pytest.mark.django_db
+def test_active_organization_context_blocks_cross_tenant_access(owner_and_organization):
+    owner, _organization, _membership = owner_and_organization
+    other_organization = Organization.objects.create(name="Inna", slug="inna")
+    client = APIClient()
+    client.force_authenticate(owner)
+    session = client.session
+    session["active_organization_id"] = str(other_organization.id)
+    session.save()
+
+    response = client.get("/api/v1/organizations/active/")
+
+    assert response.status_code == 403
