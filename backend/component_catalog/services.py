@@ -10,7 +10,12 @@ from component_catalog.models import OrganizationComponent
 def create_organization_component(*, organization, actor, values):
     reference = values.get("reference_component")
     if reference:
-        for field in ("manufacturer_name", "manufacturer_part_number", "category_name", "unit_symbol"):
+        for field in (
+            "manufacturer_name",
+            "manufacturer_part_number",
+            "category_name",
+            "unit_symbol",
+        ):
             if not values.get(field):
                 reference_field = {
                     "manufacturer_name": "manufacturer__name",
@@ -29,13 +34,20 @@ def create_organization_component(*, organization, actor, values):
     values["normalized_manufacturer"] = values.get("manufacturer_name", "").casefold().strip()
     values["normalized_mpn"] = values.get("manufacturer_part_number", "").casefold().strip()
     item = OrganizationComponent.objects.create(organization=organization, **values)
-    record_audit(action="catalog.organization_component.created", actor=actor, organization=organization, target=item)
+    record_audit(
+        action="catalog.organization_component.created",
+        actor=actor,
+        organization=organization,
+        target=item,
+    )
     return item
 
 
 @transaction.atomic
 def update_organization_component(*, item_id, organization, actor, values):
-    item = OrganizationComponent.objects.select_for_update().get(pk=item_id, organization=organization)
+    item = OrganizationComponent.objects.select_for_update().get(
+        pk=item_id, organization=organization
+    )
     if item.archived_at:
         raise ValidationError("Zarchiwizowany komponent nie może być edytowany.")
     for field, value in values.items():
@@ -43,15 +55,27 @@ def update_organization_component(*, item_id, organization, actor, values):
     item.normalized_manufacturer = item.manufacturer_name.casefold().strip()
     item.normalized_mpn = item.manufacturer_part_number.casefold().strip()
     item.save()
-    record_audit(action="catalog.organization_component.updated", actor=actor, organization=organization, target=item)
+    record_audit(
+        action="catalog.organization_component.updated",
+        actor=actor,
+        organization=organization,
+        target=item,
+    )
     return item
 
 
 @transaction.atomic
 def archive_organization_component(*, item_id, organization, actor):
-    item = OrganizationComponent.objects.select_for_update().get(pk=item_id, organization=organization)
+    item = OrganizationComponent.objects.select_for_update().get(
+        pk=item_id, organization=organization
+    )
     if item.archived_at is None:
         item.archived_at = timezone.now()
         item.save(update_fields=["archived_at", "updated_at"])
-        record_audit(action="catalog.organization_component.archived", actor=actor, organization=organization, target=item)
+        record_audit(
+            action="catalog.organization_component.archived",
+            actor=actor,
+            organization=organization,
+            target=item,
+        )
     return item

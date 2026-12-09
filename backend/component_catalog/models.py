@@ -47,9 +47,13 @@ class Component(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
-    manufacturer = models.ForeignKey(Manufacturer, on_delete=models.PROTECT, related_name="components")
+    manufacturer = models.ForeignKey(
+        Manufacturer, on_delete=models.PROTECT, related_name="components"
+    )
     manufacturer_part_number = models.CharField(max_length=120)
-    category = models.ForeignKey(ComponentCategory, on_delete=models.PROTECT, related_name="components")
+    category = models.ForeignKey(
+        ComponentCategory, on_delete=models.PROTECT, related_name="components"
+    )
     unit = models.ForeignKey(Unit, on_delete=models.PROTECT, related_name="components")
     technical_parameters = models.JSONField(default=dict, blank=True)
     product_url = models.URLField(max_length=500, blank=True)
@@ -58,7 +62,12 @@ class Component(models.Model):
 
     class Meta:
         ordering = ["manufacturer__name", "manufacturer_part_number"]
-        constraints = [models.UniqueConstraint(fields=["manufacturer", "manufacturer_part_number"], name="uniq_global_component_mpn")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["manufacturer", "manufacturer_part_number"],
+                name="uniq_global_component_mpn",
+            )
+        ]
 
     def __str__(self):
         return f"{self.manufacturer} {self.manufacturer_part_number}"
@@ -68,8 +77,16 @@ class OrganizationComponent(models.Model):
     """Organization-owned catalog record, optionally curated from a shared component."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name="catalog_components")
-    reference_component = models.ForeignKey(Component, null=True, blank=True, on_delete=models.PROTECT, related_name="organization_entries")
+    organization = models.ForeignKey(
+        Organization, on_delete=models.PROTECT, related_name="catalog_components"
+    )
+    reference_component = models.ForeignKey(
+        Component,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="organization_entries",
+    )
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     manufacturer_name = models.CharField(max_length=160, blank=True)
@@ -88,8 +105,18 @@ class OrganizationComponent(models.Model):
 
     class Meta:
         ordering = ["name", "id"]
-        indexes = [models.Index(fields=["organization", "archived_at", "name"], name="component_org_active_name_idx")]
-        constraints = [models.UniqueConstraint(fields=["organization", "normalized_manufacturer", "normalized_mpn"], condition=~models.Q(normalized_mpn=""), name="uniq_org_catalog_manufacturer_mpn")]
+        indexes = [
+            models.Index(
+                fields=["organization", "archived_at", "name"], name="component_org_active_name_idx"
+            )
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "normalized_manufacturer", "normalized_mpn"],
+                condition=~models.Q(normalized_mpn=""),
+                name="uniq_org_catalog_manufacturer_mpn",
+            )
+        ]
 
     def __str__(self):
         return self.name

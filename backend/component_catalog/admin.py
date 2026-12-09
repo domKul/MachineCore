@@ -1,7 +1,13 @@
 from django.contrib import admin
 
 from audit.services import record_audit
-from component_catalog.models import Component, ComponentCategory, Manufacturer, OrganizationComponent, Unit
+from component_catalog.models import (
+    Component,
+    ComponentCategory,
+    Manufacturer,
+    OrganizationComponent,
+    Unit,
+)
 
 
 class CatalogAdmin(admin.ModelAdmin):
@@ -34,7 +40,13 @@ class ComponentAdmin(CatalogAdmin):
 
 @admin.register(OrganizationComponent)
 class OrganizationComponentAdmin(CatalogAdmin):
-    list_display = ["name", "organization", "manufacturer_name", "manufacturer_part_number", "archived_at"]
+    list_display = [
+        "name",
+        "organization",
+        "manufacturer_name",
+        "manufacturer_part_number",
+        "archived_at",
+    ]
     search_fields = ["name", "manufacturer_part_number", "organization__name"]
     list_filter = ["organization", "archived_at"]
     readonly_fields = ["normalized_manufacturer", "normalized_mpn"]
