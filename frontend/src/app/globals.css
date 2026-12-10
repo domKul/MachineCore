@@ -220,6 +220,12 @@ textarea:focus-visible { outline: 3px solid #65bbb5; outline-offset: 2px; }
 .task-copy { min-width: 0; flex: 1; }
 .task-copy > strong { font-size: 13px; line-height: 1.45; }
 .task-copy > p { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; white-space: pre-wrap; }
+.task-file-link { display: block; width: fit-content; margin-top: 6px; color: #8fdbb8; font-size: 11px; }
+.task-file-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 8px; }
+.task-file-select { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; }
+.task-file-select select { max-width: 230px; min-height: 30px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: #111822; color: var(--text); font-size: 11px; }
+.task-file-upload { position: relative; overflow: hidden; }
+.task-file-upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .task-row.is-complete .task-copy > strong { color: #668070; text-decoration: line-through; }
 .task-row.is-archived { opacity: .7; }
 .task-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }

@@ -244,12 +244,14 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
     >
       <Background color="#2c394b" gap={24} size={1} />
       <Controls position="bottom-right" showInteractive={false} />
-      <Panel position="bottom-left" className="map-minimap-panel">
+      <Panel position={miniMapOpen ? "top-left" : "bottom-left"} className="map-minimap-panel">
         {miniMapOpen ? <>
           <button className="map-minimap-toggle" aria-label="Ukryj podgląd mapy" onClick={() => setMiniMapOpen(false)} type="button">Ukryj podgląd <span aria-hidden="true">⌄</span></button>
           <MiniMap
+            position="bottom-left"
             pannable
             zoomable
+            style={{ width: 180, height: 120, margin: "0 0 42px 10px", borderRadius: 9 }}
             nodeColor={(node) => {
               if (node.type === "project") return "#7ea8ff";
               const data = node.data as FolderNodeData;

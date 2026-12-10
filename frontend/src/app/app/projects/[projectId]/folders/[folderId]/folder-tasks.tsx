@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type CSSProperties, type FormEvent, useCallback, useEffect, useState } from "react";
+import { type ChangeEvent, type CSSProperties, type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { AppNav, type AppUser } from "@/app/app-nav";
-import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { apiErrorMessage, apiRequest, apiUpload } from "@/lib/api";
 import { Modal } from "@/components/modal";
 import { FOLDER_COLORS, FolderColorPicker } from "@/components/folder-color-picker";
 import FolderFiles from "./folder-files";
@@ -15,6 +15,7 @@ import FolderNotesLinks from "./folder-notes-links";
 type Progress = { progress_percent: number; tasks_completed: number; tasks_total: number };
 type Folder = { id: string; project_id: string; name: string; description: string; color: string; is_archived: boolean } & Progress;
 type Task = { id: string; title: string; description: string; is_completed: boolean; is_archived: boolean };
+type TaskFile = { id: string; original_name: string; description: string; detected_content_type: string; attachments: { task_id: string; task_title: string }[] };
 type ProjectDetails = {
   project: { id: string; name: string; is_archived: boolean };
   folders: Folder[];
@@ -30,6 +31,7 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
   const [folder, setFolder] = useState<Folder | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [files, setFiles] = useState<TaskFile[]>([]);
   const [showArchived, setShowArchived] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -47,13 +49,14 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
 
   const load = useCallback(async () => {
     try {
-      const [me, projectDetails, folderDetails, taskResult] = await Promise.all([
+      const [me, projectDetails, folderDetails, taskResult, fileResult] = await Promise.all([
         apiRequest<{ user: AppUser }>("/api/v1/auth/me/"),
         apiRequest<ProjectDetails>(`/api/v1/projects/${projectId}/`),
         apiRequest<{ folder: Folder }>(`/api/v1/projects/folders/${folderId}/`),
         apiRequest<TaskResponse>(
           `/api/v1/projects/folders/${folderId}/tasks/${showArchived ? "?include_archived=true" : ""}`,
         ),
+        apiRequest<{ files: TaskFile[] }>(`/api/v1/folders/${folderId}/files/`),
       ]);
       if (folderDetails.folder.project_id !== projectId) {
         setError("Folder nie należy do tego projektu.");
@@ -65,6 +68,7 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
       setFolders(projectDetails.folders);
       setFolder(folderDetails.folder);
       setTasks(taskResult.tasks);
+      setFiles(fileResult.files);
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
       if (apiErrorMessage(requestError).toLowerCase().includes("zaloguj")) router.replace("/login");
@@ -94,6 +98,30 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
     } finally {
       setPending(false);
     }
+  }
+
+  async function attachFileToTask(fileId: string, taskId: string) {
+    if (!taskId) return;
+    setError("");
+    try {
+      await apiRequest(`/api/v1/files/${fileId}/attachments/`, { method: "POST", body: JSON.stringify({ task_id: taskId }) });
+      await load();
+    } catch (requestError) { setError(apiErrorMessage(requestError)); }
+  }
+
+  async function uploadTaskFile(event: ChangeEvent<HTMLInputElement>, taskId: string) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    event.target.value = "";
+    setError("");
+    const formData = new FormData();
+    formData.set("file", file);
+    formData.set("description", `Załącznik do zadania: ${tasks.find((task) => task.id === taskId)?.title ?? ""}`);
+    try {
+      const uploaded = await apiUpload<{ id: string }>(`/api/v1/folders/${folderId}/files/`, formData, () => {});
+      await apiRequest(`/api/v1/files/${uploaded.id}/attachments/`, { method: "POST", body: JSON.stringify({ task_id: taskId }) });
+      await load();
+    } catch (requestError) { setError(apiErrorMessage(requestError)); }
   }
 
   async function toggleComplete(task: Task) {
@@ -231,7 +259,13 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
                         onChange={() => void toggleComplete(task)}
                         type="checkbox"
                       />
-                      <div className="task-copy"><strong>{task.title}</strong>{task.description && <p>{task.description}</p>}{task.is_archived && <small>Zarchiwizowane</small>}</div>
+                      <div className="task-copy"><strong>{task.title}</strong>{task.description && <p>{task.description}</p>}
+                        {files.filter((file) => file.attachments.some((attachment) => attachment.task_id === task.id)).map((file) => <a className="task-file-link" href={`/api/v1/files/${file.id}/download/`} key={file.id}>📎 {file.original_name}</a>)}
+                        {permissions.edit_content && !task.is_archived && !folder.is_archived && !project.is_archived && <div className="task-file-actions">
+                          {files.some((file) => !file.attachments.some((attachment) => attachment.task_id === task.id)) && <label className="task-file-select">Przypnij plik<select aria-label={`Przypnij plik do zadania ${task.title}`} defaultValue="" onChange={(event) => void attachFileToTask(event.target.value, task.id)}><option disabled value="">Wybierz z folderu</option>{files.filter((file) => !file.attachments.some((attachment) => attachment.task_id === task.id)).map((file) => <option key={file.id} value={file.id}>{file.original_name}</option>)}</select></label>}
+                          <label className="button button-quiet task-file-upload">Dodaj zdjęcie lub dokument<input accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv" onChange={(event) => void uploadTaskFile(event, task.id)} type="file" /></label>
+                        </div>}
+                        {task.is_archived && <small>Zarchiwizowane</small>}</div>
                       {permissions.edit_content && !task.is_archived && !folder.is_archived && !project.is_archived && editingTaskId !== task.id && (
                         <div className="task-actions">
                           <button className="button button-quiet" onClick={() => { setEditingTaskId(task.id); setEditingTitle(task.title); setEditingDescription(task.description); }} type="button">Edytuj</button>
