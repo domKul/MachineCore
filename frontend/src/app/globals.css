@@ -495,6 +495,9 @@ td { color: #d9e0ea; }
 .react-flow__controls button:hover { background: #29384a !important; }
 .react-flow__minimap-mask { fill: rgb(16 21 28 / 62%) !important; }
 .react-flow__minimap-node { fill: #5a7db8 !important; }
+.map-minimap-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; margin: 0 0 10px 10px !important; }
+.map-minimap-toggle { min-height: 30px; display: inline-flex; align-items: center; gap: 10px; padding: 5px 10px; border: 1px solid #3a4657; border-radius: 8px; background: #1b2430; color: #dce3ed; font: inherit; font-size: 11px; cursor: pointer; box-shadow: 0 3px 12px rgb(0 0 0 / 22%); }
+.map-minimap-toggle:hover { background: #29384a; }
 
 /* Persistent dark workspace shell */
 .app-page { min-height: 100vh; padding-left: 286px; }

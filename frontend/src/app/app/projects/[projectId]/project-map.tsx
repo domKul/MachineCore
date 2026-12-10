@@ -10,6 +10,7 @@ import {
   Handle,
   MiniMap,
   NodeToolbar,
+  Panel,
   Position,
   ReactFlow,
   useNodesState,
@@ -142,6 +143,7 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
   onNodeDragStop: (event: unknown, node: FlowNode, allNodes: FlowNode[]) => void;
 }) {
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>([]);
+  const [miniMapOpen, setMiniMapOpen] = useState(false);
   const positions = useMemo(() => new Map(
     workspace.map_positions.map((position) => [`${position.node_kind}:${position.node_id}`, position]),
   ), [workspace.map_positions]);
@@ -242,16 +244,20 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
     >
       <Background color="#2c394b" gap={24} size={1} />
       <Controls position="bottom-right" showInteractive={false} />
-      <MiniMap
-        position="bottom-left"
-        pannable
-        zoomable
-        nodeColor={(node) => {
-          if (node.type === "project") return "#7ea8ff";
-          const data = node.data as FolderNodeData;
-          return data.color;
-        }}
-      />
+      <Panel position="bottom-left" className="map-minimap-panel">
+        {miniMapOpen ? <>
+          <button className="map-minimap-toggle" aria-label="Ukryj podgląd mapy" onClick={() => setMiniMapOpen(false)} type="button">Ukryj podgląd <span aria-hidden="true">⌄</span></button>
+          <MiniMap
+            pannable
+            zoomable
+            nodeColor={(node) => {
+              if (node.type === "project") return "#7ea8ff";
+              const data = node.data as FolderNodeData;
+              return data.color;
+            }}
+          />
+        </> : <button className="map-minimap-toggle" aria-label="Pokaż podgląd mapy" onClick={() => setMiniMapOpen(true)} type="button">Podgląd mapy <span aria-hidden="true">⌃</span></button>}
+      </Panel>
     </ReactFlow>
   );
 });
