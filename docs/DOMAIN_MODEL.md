@@ -45,7 +45,7 @@ Arrows grant access to published interfaces and stable IDs, not permission to im
 - **MapPosition**: project and node identity (project or active folder) with coordinates. One shared layout per project. Position changes require edit permission and never create arbitrary edges.
 - **Component**: organization-owned catalog item; name, optional manufacturer/MPN, description, default price and provenance. Missing price is distinct from zero.
 - **FolderComponent**: folder, component, quantity/unit, accepted project price, currency/tax basis and optional item URL. Catalog price is copied as a default at creation, not referenced as a live value.
-- **PriceHistory**: append-only record of previous/new price, currency, tax basis, source, timestamp and actor. Every explicit AI approval or manual price change creates a row.
+- **PriceHistory**: append-only record targeting either a catalog component or folder component, with previous/new price, currency, tax basis, source, timestamp and actor. Every explicit catalog or folder price change creates a row; archive and non-price edits do not.
 - **PriceUpdateJob**: organization, folder, requester, state, idempotency key and lifecycle timestamps. Job processing reloads its scope and revalidates authorization.
 - **PriceUpdateResult**: one result per folder item, proposal fields, source URL, observed time, confidence/uncertainty, safe error status and captured price version. It is not a price write.
 - **FileAsset**: organization, folder, generated storage key, original filename, declared/detected type, size, checksum, uploader and lifecycle state. File metadata and bytes have a reconciled lifecycle.
@@ -60,7 +60,7 @@ The Project, Folder and Task boundaries are kept small enough to avoid a giant a
 
 Use only where validation or behavior is useful: `Money(Decimal, currency, tax_basis)`, `Quantity(Decimal, unit)`, normalized email, organization/project/folder IDs, `StorageKey`, `PriceVersion`, `MapCoordinate`, and validated product URL. Avoid wrappers that only rename primitive fields.
 
-Money totals can be combined only when currency, tax basis and unit are compatible. No implicit FX, VAT inference or unit conversion. Progress is `completed active tasks / all active tasks`; a folder with no active tasks displays 0% and “Brak zadań”. Backend calculation is authoritative; round only for presentation.
+Money totals can be combined only when currency and tax basis are compatible; quantity-times-unit-price values also require a compatible unit, and the current catalog totals do not combine rows across units. No implicit FX, VAT inference or unit conversion. Progress is `completed active tasks / all active tasks`; a folder with no active tasks displays 0% and “Brak zadań”. Backend calculation is authoritative; round only for presentation.
 
 ## Application use cases
 

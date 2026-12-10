@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "organizations",
     "projects",
     "files_notes",
+    "catalog_costs",
 ]
 
 MIDDLEWARE = [

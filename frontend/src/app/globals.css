@@ -270,6 +270,50 @@ textarea:focus-visible { outline: 3px solid #65bbb5; outline-offset: 2px; }
 .note-content { white-space: pre-wrap; overflow-wrap: anywhere; }
 .note-card small { display: block; }
 
+.catalog-workspace { display: flex; flex-direction: column; gap: 18px; }
+.catalog-toolbar { display: flex; align-items: center; gap: 12px; }
+.catalog-toolbar input { flex: 1; }
+.catalog-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.catalog-form-grid label { display: flex; flex-direction: column; gap: 5px; color: #435d52; font-size: 12px; font-weight: 700; }
+.catalog-form-grid input, .catalog-form-grid textarea, .catalog-form-grid select { width: 100%; }
+.catalog-form-grid .catalog-description-field { grid-column: 1 / -1; }
+.catalog-list { display: flex; flex-direction: column; gap: 12px; }
+.catalog-card { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
+.catalog-card.is-archived { opacity: .7; }
+.catalog-card-main { min-width: 0; flex: 1; }
+.catalog-card-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.catalog-card-title h2 { display: inline; margin: 0 8px 0 0; font-size: 15px; }
+.catalog-card-title > strong { color: #28694c; font-size: 14px; }
+.catalog-card-main > p { margin: 7px 0; color: var(--muted); font-size: 12px; }
+.catalog-links, .catalog-card-actions, .component-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.catalog-links { margin-top: 10px; font-size: 11px; }
+.catalog-links span { color: var(--muted); }
+.catalog-card-actions .button { min-height: 31px; padding: 5px 9px; font-size: 11px; }
+.component-panel { margin-top: 18px; }
+.component-add-form { align-items: stretch; }
+.component-add-form select { width: 100%; }
+.component-add-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.component-add-fields label { display: flex; flex-direction: column; gap: 5px; color: #435d52; font-size: 12px; font-weight: 700; }
+.component-table-wrap { overflow-x: auto; }
+.component-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.component-table th, .component-table td { padding: 10px 8px; border-bottom: 1px solid #edf1f3; text-align: left; vertical-align: top; }
+.component-table th { color: #60716a; font-size: 10px; text-transform: uppercase; }
+.component-table td small { display: block; margin-top: 4px; color: var(--muted); }
+.component-row-actions { gap: 5px; }
+.component-row-actions .button { min-height: 29px; padding: 4px 7px; font-size: 10px; }
+.cost-totals { padding: 14px; border-radius: 10px; background: #f6f9f8; }
+.cost-totals h3 { margin: 0 0 10px; font-size: 13px; }
+.cost-totals ul { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.cost-totals li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; font-size: 12px; }
+.cost-totals li strong { margin-left: auto; }
+.cost-totals li small { width: 100%; color: var(--muted); }
+.catalog-history { margin-top: 10px; padding: 12px; border-radius: 9px; background: #f6f9f8; }
+.catalog-history h4 { margin: 0 0 8px; font-size: 12px; }
+.catalog-history p { margin: 5px 0; color: #52635c; font-size: 11px; }
+.catalog-total { display: flex; flex-wrap: wrap; gap: 12px; color: #435d52; font-size: 12px; }
+.catalog-total strong { color: var(--ink); }
+.catalog-pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
 @media (max-width: 860px) {
   .app-header { flex-wrap: wrap; gap: 14px 22px; padding: 13px 20px; }
   .app-nav-links { order: 3; width: 100%; gap: 18px; overflow-x: auto; }
@@ -306,6 +350,11 @@ textarea:focus-visible { outline: 3px solid #65bbb5; outline-offset: 2px; }
   .resource-create-grid, .notes-list { grid-template-columns: 1fr; }
   .file-row { align-items: flex-start; flex-direction: column; }
   .file-actions { justify-content: flex-start; }
+  .catalog-toolbar, .catalog-card { align-items: stretch; flex-direction: column; }
+  .catalog-card-actions { justify-content: flex-start; }
+  .catalog-form-grid { grid-template-columns: 1fr; }
+  .catalog-form-grid .catalog-description-field { grid-column: auto; }
+  .component-add-fields { grid-template-columns: 1fr; }
   .task-row { flex-wrap: wrap; }
   .task-copy { flex-basis: calc(100% - 40px); }
   .task-actions { width: 100%; justify-content: flex-start; padding-left: 31px; }

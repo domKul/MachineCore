@@ -1,0 +1,230 @@
+import pytest
+from rest_framework.test import APIClient
+
+from catalog_costs.models import FolderComponent, PriceHistory
+from organizations.models import Organization, OrganizationMembership
+from projects.models import Folder, Project, ProjectMembership
+from users.models import User
+
+
+@pytest.fixture
+def catalog_workspace(db):
+    owner = User.objects.create_user(
+        email="owner@example.com", password="a-strong-password", is_active=True
+    )
+    organization = Organization.objects.create(name="Zakład", slug="zaklad")
+    OrganizationMembership.objects.create(
+        organization=organization, user=owner, role=OrganizationMembership.Role.OWNER
+    )
+    project = Project.objects.create(
+        organization=organization, name="Modernizacja", created_by=owner
+    )
+    folder = Folder.objects.create(
+        organization=organization, project=project, name="Mechanika", created_by=owner
+    )
+    client = active_client(owner, organization)
+    return owner, organization, project, folder, client
+
+
+def active_client(user, organization):
+    client = APIClient()
+    client.force_authenticate(user)
+    session = client.session
+    session["active_organization_id"] = str(organization.id)
+    session.save()
+    return client
+
+
+def create_component(client, *, name="Silnik", **overrides):
+    return client.post(
+        "/api/v1/components/",
+        {"name": name, "currency": "PLN", **overrides},
+        format="json",
+    )
+
+
+@pytest.mark.django_db
+def test_catalog_default_price_is_snapshotted_and_costs_use_decimal(catalog_workspace):
+    owner, organization, _project, folder, client = catalog_workspace
+    component_response = create_component(
+        client,
+        default_unit_price="12.3456",
+        tax_basis="net",
+        manufacturer="ACME",
+        part_number="M-10",
+        product_url="https://example.com/product",
+        photo_url="https://example.com/image.jpg",
+        documentation_url="https://example.com/manual.pdf",
+    )
+    assert component_response.status_code == 201
+    component_id = component_response.json()["id"]
+    row_response = client.post(
+        f"/api/v1/folders/{folder.id}/components/",
+        {"component_id": component_id, "quantity": "2.5", "unit": "szt."},
+        format="json",
+    )
+    assert row_response.status_code == 201
+    row_id = row_response.json()["id"]
+    assert row_response.json()["unit_price"] == "12.3456"
+    assert row_response.json()["amount"] == "30.86400000"
+
+    changed = client.patch(
+        f"/api/v1/components/{component_id}/",
+        {"default_unit_price": "20.0000"},
+        format="json",
+    )
+    assert changed.status_code == 200
+    row = FolderComponent.objects.get(pk=row_id)
+    # PostgreSQL DecimalField values remain decimal and the API response is not a float.
+    assert str(row.unit_price) == "12.3456"
+
+    updated_row = client.patch(
+        f"/api/v1/folder-components/{row_id}/",
+        {"unit_price": "10.0000", "currency": "EUR", "tax_basis": "gross"},
+        format="json",
+    )
+    assert updated_row.status_code == 200
+    response = client.get(f"/api/v1/folders/{folder.id}/components/")
+    assert response.status_code == 200
+    assert response.json()["totals"] == [
+        {
+            "currency": "EUR",
+            "tax_basis": "gross",
+            "unit": "szt.",
+            "amount": "25.00000000",
+            "priced_count": 1,
+            "missing_price_count": 0,
+        }
+    ]
+    row_history = client.get(f"/api/v1/folder-components/{row_id}/price-history/")
+    assert len(row_history.json()["history"]) == 2
+    component_history = client.get(f"/api/v1/components/{component_id}/price-history/")
+    assert len(component_history.json()["history"]) == 2
+    assert PriceHistory.objects.filter(organization=organization).count() == 4
+
+
+@pytest.mark.django_db
+def test_unknown_prices_stay_null_and_incomparable_groups_are_not_combined(catalog_workspace):
+    _owner, _organization, _project, folder, client = catalog_workspace
+    unknown = create_component(client, name="Cena nieznana", tax_basis="unknown").json()
+    unknown_row = client.post(
+        f"/api/v1/folders/{folder.id}/components/",
+        {"component_id": unknown["id"], "quantity": "3", "unit": "szt."},
+        format="json",
+    )
+    assert unknown_row.status_code == 201
+    assert unknown_row.json()["unit_price"] is None
+    assert unknown_row.json()["amount"] is None
+
+    net = create_component(client, name="Netto", default_unit_price="10.00", tax_basis="net").json()
+    gross = create_component(
+        client, name="Brutto", default_unit_price="10.00", tax_basis="gross"
+    ).json()
+    for component in (net, gross):
+        result = client.post(
+            f"/api/v1/folders/{folder.id}/components/",
+            {"component_id": component["id"], "quantity": "1", "unit": "szt."},
+            format="json",
+        )
+        assert result.status_code == 201
+
+    totals = client.get(f"/api/v1/folders/{folder.id}/components/").json()["totals"]
+    by_basis = {entry["tax_basis"]: entry for entry in totals}
+    assert set(by_basis) == {"unknown", "net", "gross"}
+    assert by_basis["unknown"]["amount"] is None
+    assert by_basis["unknown"]["missing_price_count"] == 1
+    assert by_basis["net"]["amount"] == "10.00000000"
+    assert by_basis["gross"]["amount"] == "10.00000000"
+
+    package = create_component(
+        client, name="Netto opakowanie", default_unit_price="10.00", tax_basis="net"
+    ).json()
+    other_unit = client.post(
+        f"/api/v1/folders/{folder.id}/components/",
+        {"component_id": package["id"], "quantity": "2", "unit": "opak."},
+        format="json",
+    )
+    assert other_unit.status_code == 201
+    unit_groups = [
+        entry
+        for entry in client.get(f"/api/v1/folders/{folder.id}/components/").json()["totals"]
+        if entry["tax_basis"] == "net"
+    ]
+    assert {(entry["unit"], entry["amount"]) for entry in unit_groups} == {
+        ("szt.", "10.00000000"),
+        ("opak.", "20.00000000"),
+    }
+
+
+@pytest.mark.django_db
+def test_archived_catalog_and_folder_rows_are_excluded_but_history_is_retained(catalog_workspace):
+    _owner, _organization, _project, folder, client = catalog_workspace
+    component = create_component(client, default_unit_price="5.0000").json()
+    row = client.post(
+        f"/api/v1/folders/{folder.id}/components/",
+        {"component_id": component["id"], "quantity": "2", "unit": "szt."},
+        format="json",
+    ).json()
+    row_id = row["id"]
+    history_id = PriceHistory.objects.get(folder_component_id=row_id).id
+
+    archived_component = client.post(
+        f"/api/v1/components/{component['id']}/archive/", {"archived": True}, format="json"
+    )
+    assert archived_component.status_code == 200
+    assert client.get("/api/v1/components/").json()["components"] == []
+    cannot_add = client.post(
+        f"/api/v1/folders/{folder.id}/components/",
+        {"component_id": component["id"], "quantity": "1", "unit": "szt."},
+        format="json",
+    )
+    assert cannot_add.status_code == 400
+
+    removed = client.delete(f"/api/v1/folder-components/{row_id}/")
+    assert removed.status_code == 204
+    result = client.get(f"/api/v1/folders/{folder.id}/components/").json()
+    assert result["components"] == []
+    assert result["totals"] == []
+    assert PriceHistory.objects.filter(pk=history_id).exists()
+
+
+@pytest.mark.django_db
+def test_catalog_and_folder_rows_enforce_roles_and_tenant_scope(catalog_workspace):
+    owner, organization, project, folder, owner_client = catalog_workspace
+    component = create_component(owner_client, default_unit_price="3.0000").json()
+    row = owner_client.post(
+        f"/api/v1/folders/{folder.id}/components/",
+        {"component_id": component["id"], "quantity": "1", "unit": "szt."},
+        format="json",
+    ).json()
+    editor = User.objects.create_user(
+        email="editor@example.com", password="a-strong-password", is_active=True
+    )
+    OrganizationMembership.objects.create(
+        organization=organization, user=editor, role=OrganizationMembership.Role.EDITOR
+    )
+    ProjectMembership.objects.create(organization=organization, project=project, user=editor)
+    editor_client = active_client(editor, organization)
+    assert (
+        editor_client.patch(
+            f"/api/v1/folder-components/{row['id']}/", {"quantity": "2"}, format="json"
+        ).status_code
+        == 200
+    )
+    assert create_component(editor_client, name="Globalny zapis").status_code == 403
+
+    foreign_user = User.objects.create_user(
+        email="foreign@example.com", password="a-strong-password", is_active=True
+    )
+    foreign_org = Organization.objects.create(name="Inna firma", slug="inna-firma")
+    OrganizationMembership.objects.create(
+        organization=foreign_org, user=foreign_user, role=OrganizationMembership.Role.OWNER
+    )
+    foreign_client = active_client(foreign_user, foreign_org)
+    assert foreign_client.get(f"/api/v1/components/{component['id']}/").status_code == 404
+    assert (
+        foreign_client.patch(
+            f"/api/v1/folder-components/{row['id']}/", {"quantity": "9"}, format="json"
+        ).status_code
+        == 404
+    )

@@ -57,7 +57,7 @@ erDiagram
 
 - **Component**: organization-private name, optional manufacturer/MPN, description, optional default price, currency, tax basis, supplier display text and optional public product URL. Unknown price is `NULL`, never zero. No global catalog, supplier or offer system in the MVP.
 - **FolderComponent**: organization, project, folder, component, Decimal quantity, unit, accepted project unit price (nullable), currency, tax basis and optional item URL. Copy default catalog price at creation so later catalog changes do not mutate this row.
-- **PriceHistory**: organization, folder component, old/new amount, currency, tax basis, source (`manual`/`ai_approved`), source URL when applicable, timestamp and actor. Append-only; a correction adds history.
+- **PriceHistory**: organization, exactly one target (catalog component or folder component), old/new amount, old/new currency and tax basis, source (`manual`/`ai_approved`), source URL when applicable, timestamp and actor. Append-only; a correction adds history. Catalog price history is separate from project price snapshots.
 
 ### Manual price AI
 

@@ -38,6 +38,7 @@ export function AppNav({ user }: { user: AppUser }) {
       <nav aria-label="Nawigacja konta" className="app-nav-links">
         <Link href="/app">Firmy</Link>
         <Link href="/app/projects">Projekty</Link>
+        <Link href="/app/components">Komponenty</Link>
         <Link href="/app/settings/company">Ustawienia firmy</Link>
         <Link href="/app/account">Moje konto</Link>
       </nav>

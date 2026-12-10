@@ -48,6 +48,8 @@ Organization-private reusable components, folder component rows, project-specifi
 
 **Acceptance:** catalog price edits do not change existing project prices; incomparable currencies, tax bases and units are not silently combined; history is retained; no offers, purchasing or stock management are introduced.
 
+**Delivery:** organization-private reusable components and folder-specific component rows are implemented in `catalog_costs`. Catalog prices are copied into folder snapshots; catalog and folder price edits append immutable history. Totals remain grouped by currency and tax basis, with unpriced rows counted separately. Catalog reads are available to company members; catalog writes require owner/admin role, while folder rows use project access permissions. Product, photo and documentation references are validated HTTP/HTTPS links and are never fetched by the server; private component file uploads remain a follow-up if required by the product owner.
+
 ## Stage 6 — Manual price AI
 
 On-demand price proposals for linked items in the selected folder, with user review and explicit approval. Use an isolated worker only if needed; no scheduled updates.

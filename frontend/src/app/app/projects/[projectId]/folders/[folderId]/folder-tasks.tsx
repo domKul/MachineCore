@@ -7,6 +7,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { AppNav, type AppUser } from "@/app/app-nav";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 import FolderFiles from "./folder-files";
+import FolderComponents from "./folder-components";
 import FolderNotesLinks from "./folder-notes-links";
 
 type Progress = { progress_percent: number; tasks_completed: number; tasks_total: number };
@@ -35,7 +36,7 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
   const [editingDescription, setEditingDescription] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const [activeTab, setActiveTab] = useState<"tasks" | "files" | "notes">("tasks");
+  const [activeTab, setActiveTab] = useState<"tasks" | "components" | "files" | "notes">("tasks");
 
   const load = useCallback(async () => {
     try {
@@ -186,9 +187,9 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
             {error && <p className="form-error" role="alert">{error}</p>}
             <div className="folder-tabs" role="tablist" aria-label="Zawartość folderu">
               <button className={activeTab === "tasks" ? "is-active" : ""} onClick={() => setActiveTab("tasks")} role="tab" aria-selected={activeTab === "tasks"} type="button">Zadania</button>
+              <button className={activeTab === "components" ? "is-active" : ""} onClick={() => setActiveTab("components")} role="tab" aria-selected={activeTab === "components"} type="button">Komponenty</button>
               <button className={activeTab === "files" ? "is-active" : ""} onClick={() => setActiveTab("files")} role="tab" aria-selected={activeTab === "files"} type="button">Pliki</button>
               <button className={activeTab === "notes" ? "is-active" : ""} onClick={() => setActiveTab("notes")} role="tab" aria-selected={activeTab === "notes"} type="button">Notatki i linki</button>
-              <span className="is-disabled" aria-disabled="true">Komponenty</span>
             </div>
             {activeTab === "tasks" && <section className="task-panel">
               <div className="section-heading"><div><h2>Zadania</h2><p>{folder.tasks_completed} ukończonych z {folder.tasks_total} aktywnych</p></div>
@@ -243,6 +244,7 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
                 <div className="empty-card compact-empty"><h3>Brak zadań</h3><p>Dodaj pierwsze zadanie. Pusty folder ma postęp 0%.</p></div>
               )}
             </section>}
+            {activeTab === "components" && <FolderComponents folderId={folderId} editable={permissions.edit_content && !folder.is_archived && !project.is_archived} />}
             {activeTab === "files" && <FolderFiles folderId={folderId} folders={folders} editable={permissions.edit_content && !folder.is_archived && !project.is_archived} />}
             {activeTab === "notes" && <FolderNotesLinks folderId={folderId} editable={permissions.edit_content && !folder.is_archived && !project.is_archived} />}
           </section>
