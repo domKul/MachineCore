@@ -36,6 +36,8 @@ function SidebarFolders({
   depth = 0,
   pathname,
   onSelect,
+  expandedFolders,
+  onToggleFolder,
 }: {
   folders: Folder[];
   projectId: string;
@@ -43,18 +45,29 @@ function SidebarFolders({
   depth?: number;
   pathname: string;
   onSelect: () => void;
+  expandedFolders: Record<string, boolean>;
+  onToggleFolder: (folderId: string) => void;
 }) {
   const children = folders.filter((folder) => folder.parent_folder_id === parentId);
   return <>{children.map((folder) => {
     const hasChildren = folders.some((item) => item.parent_folder_id === folder.id);
+    const expanded = expandedFolders[folder.id] ?? true;
     return <div className="sidebar-folder-branch" key={folder.id}>
-      <Link
-        className={pathname === `/app/projects/${projectId}/folders/${folder.id}` ? "is-active" : ""}
-        href={`/app/projects/${projectId}/folders/${folder.id}`}
-        onClick={onSelect}
-        style={{ paddingLeft: 9 + depth * 14 }}
-      ><span className="sidebar-folder-glyph" aria-hidden="true" style={{ color: folder.color }} /><span>{folder.name}</span></Link>
-      {hasChildren && <div className="sidebar-folder-children"><SidebarFolders folders={folders} parentId={folder.id} depth={depth + 1} projectId={projectId} pathname={pathname} onSelect={onSelect} /></div>}
+      <div className="sidebar-folder-row" style={{ marginLeft: depth * 14 }}>
+        {hasChildren ? <button
+          aria-label={`${expanded ? "Zwiń" : "Rozwiń"} podfoldery ${folder.name}`}
+          aria-expanded={expanded}
+          className="sidebar-expand-button sidebar-folder-expand-button"
+          onClick={() => onToggleFolder(folder.id)}
+          type="button"
+        ><span className={`sidebar-chevron${expanded ? " is-open" : ""}`} /></button> : <span className="sidebar-expand-spacer" />}
+        <Link
+          className={pathname === `/app/projects/${projectId}/folders/${folder.id}` ? "is-active" : ""}
+          href={`/app/projects/${projectId}/folders/${folder.id}`}
+          onClick={onSelect}
+        ><span className="sidebar-folder-glyph" aria-hidden="true" style={{ color: folder.color }} /><span>{folder.name}</span></Link>
+      </div>
+      {hasChildren && expanded && <div className="sidebar-folder-children"><SidebarFolders folders={folders} parentId={folder.id} depth={depth + 1} projectId={projectId} pathname={pathname} onSelect={onSelect} expandedFolders={expandedFolders} onToggleFolder={onToggleFolder} /></div>}
     </div>;
   })}</>;
 }
@@ -67,6 +80,7 @@ export function AppNav({ user }: { user: AppUser }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectFolders, setProjectFolders] = useState<Record<string, Folder[]>>({});
   const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({});
+  const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
   const [companyExpanded, setCompanyExpanded] = useState(true);
   const [loadingFolders, setLoadingFolders] = useState<Record<string, boolean>>({});
   const [showArchivedProjects, setShowArchivedProjects] = useState(false);
@@ -154,6 +168,7 @@ export function AppNav({ user }: { user: AppUser }) {
       setActiveOrganizationId(organizationId);
       setProjectFolders({});
       setExpandedProjects({});
+      setExpandedFolders({});
       setMobileOpen(false);
       router.push("/app/projects");
       router.refresh();
@@ -246,7 +261,7 @@ export function AppNav({ user }: { user: AppUser }) {
                 {expanded && (
                   <div className="sidebar-folder-list">
                     {loadingFolders[project.id] && <span className="sidebar-loading">Ładowanie folderów…</span>}
-                    {!loadingFolders[project.id] && <SidebarFolders folders={folders} projectId={project.id} pathname={pathname} onSelect={() => setMobileOpen(false)} />}
+                    {!loadingFolders[project.id] && <SidebarFolders folders={folders} projectId={project.id} pathname={pathname} onSelect={() => setMobileOpen(false)} expandedFolders={expandedFolders} onToggleFolder={(folderId) => setExpandedFolders((current) => ({ ...current, [folderId]: !(current[folderId] ?? true) }))} />}
                     {!loadingFolders[project.id] && folders.length === 0 && <span className="sidebar-loading">Brak folderów</span>}
                   </div>
                 )}

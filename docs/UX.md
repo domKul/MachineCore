@@ -21,7 +21,7 @@ Status: Stage 0 interaction baseline approved on 2026-12-09. Desktop browser is 
 └────────────────────┴─────────────────────────────────────────────┘
 ```
 
-The left navigation stays fixed on desktop. The active company is the tree root; its chevron expands or collapses the project list. Selecting a project opens its map and expands its folder links. A separate chevron collapses/expands folder links without changing the open view. Selecting a folder opens its content. Do not show tasks, files or components in the navigation tree. On narrow screens the sidebar collapses into an accessible drawer. Settings and account menus open upward when placed at the bottom.
+The left navigation stays fixed on desktop. The active company is the tree root; its chevron expands or collapses the project list. Selecting a project opens its map and expands its folder links. Every folder with children has its own chevron to collapse or expand just that branch without changing the open view; clicking the folder name opens its content. The settings and account area stays pinned to the bottom of the sidebar while the project tree scrolls independently. Do not show tasks, files or components in the navigation tree. On narrow screens the sidebar collapses into an accessible drawer. Settings and account menus open upward when placed at the bottom.
 
 ## Project map
 
