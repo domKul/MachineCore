@@ -214,6 +214,24 @@ textarea:focus-visible { outline: 3px solid #65bbb5; outline-offset: 2px; }
 .task-create-form > input, .task-create-form > textarea { grid-column: 1 / -1; }
 .task-create-form > .button { justify-self: start; grid-column: 1 / -1; }
 .task-list, .member-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.task-grid-scroll { width: 100%; margin-top: 15px; overflow-x: auto; border: 1px solid #354152; border-radius: 9px; }
+.task-grid { width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 0; table-layout: auto; }
+.task-grid th { position: sticky; top: 0; padding: 10px 12px; border-bottom: 1px solid #3a4657; background: #1b2430; color: #aab8ca; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
+.task-grid td { padding: 10px 12px; border-bottom: 1px solid #2b3543; color: #d9e0ea; font-size: 12px; vertical-align: middle; }
+.task-grid tbody tr:last-child td { border-bottom: 0; }
+.task-grid tbody tr:hover { background: #1b2532; }
+.task-grid tbody tr.is-complete { background: rgb(41 90 72 / 12%); }
+.task-grid tbody tr.is-archived { opacity: .7; }
+.task-grid-check { width: 78px; text-align: center !important; }
+.task-grid-check input { width: 16px; min-height: 16px; accent-color: #55c99e; }
+.task-grid-title { min-width: 220px; }
+.task-grid-title strong { color: #e7edf5; font-size: 12px; }
+.task-grid-title p { margin: 4px 0 0; color: #9eacbd; font-size: 11px; line-height: 1.4; white-space: pre-wrap; }
+.task-grid-title small { display: block; margin-top: 4px; color: #e3b46d; }
+.task-grid-files { min-width: 190px; }
+.task-grid-files .task-file-link { margin: 0 0 5px; }
+.task-grid-actions { min-width: 205px; white-space: nowrap; }
+.task-grid-actions .button { min-height: 29px; margin: 2px; padding: 4px 7px; font-size: 10px; }
 .task-row { display: flex; align-items: flex-start; gap: 13px; padding: 14px 0; border-bottom: 1px solid #edf1f3; }
 .task-row:last-child { border-bottom: 0; }
 .task-row > input { width: 18px; min-height: 18px; flex: 0 0 18px; margin: 2px 0 0; accent-color: #27835e; }

@@ -249,36 +249,29 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
               </div>
               {permissions.edit_content && !folder.is_archived && !project.is_archived && <button className="button button-primary" onClick={() => setAddingTask(true)} type="button">+ Dodaj zadanie</button>}
               {tasks.length ? (
-                <ul className="task-list">
-                  {tasks.map((task) => (
-                    <li className={`task-row${task.is_completed ? " is-complete" : ""}${task.is_archived ? " is-archived" : ""}`} key={task.id}>
-                      <input
-                        aria-label={`${task.is_completed ? "Ponownie otwórz" : "Ukończ"} zadanie ${task.title}`}
-                        checked={task.is_completed}
-                        disabled={!permissions.edit_content || task.is_archived || folder.is_archived || project.is_archived}
-                        onChange={() => void toggleComplete(task)}
-                        type="checkbox"
-                      />
-                      <div className="task-copy"><strong>{task.title}</strong>{task.description && <p>{task.description}</p>}
-                        {files.filter((file) => file.attachments.some((attachment) => attachment.task_id === task.id)).map((file) => <a className="task-file-link" href={`/api/v1/files/${file.id}/download/`} key={file.id}>📎 {file.original_name}</a>)}
-                        {permissions.edit_content && !task.is_archived && !folder.is_archived && !project.is_archived && <div className="task-file-actions">
-                          {files.some((file) => !file.attachments.some((attachment) => attachment.task_id === task.id)) && <label className="task-file-select">Przypnij plik<select aria-label={`Przypnij plik do zadania ${task.title}`} defaultValue="" onChange={(event) => void attachFileToTask(event.target.value, task.id)}><option disabled value="">Wybierz z folderu</option>{files.filter((file) => !file.attachments.some((attachment) => attachment.task_id === task.id)).map((file) => <option key={file.id} value={file.id}>{file.original_name}</option>)}</select></label>}
-                          <label className="button button-quiet task-file-upload">Dodaj zdjęcie lub dokument<input accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv" onChange={(event) => void uploadTaskFile(event, task.id)} type="file" /></label>
+                <div className="task-grid-scroll"><table className="task-grid">
+                  <thead><tr><th className="task-grid-check" scope="col">Gotowe</th><th scope="col">Zadanie</th><th scope="col">Załączniki</th><th scope="col">Akcje</th></tr></thead>
+                  <tbody>{tasks.map((task) => {
+                    const taskFiles = files.filter((file) => file.attachments.some((attachment) => attachment.task_id === task.id));
+                    const unattachedFiles = files.filter((file) => !file.attachments.some((attachment) => attachment.task_id === task.id));
+                    const canEditTask = permissions.edit_content && !task.is_archived && !folder.is_archived && !project.is_archived;
+                    return <tr className={`${task.is_completed ? "is-complete" : ""}${task.is_archived ? " is-archived" : ""}`} key={task.id}>
+                      <td className="task-grid-check"><input aria-label={`${task.is_completed ? "Ponownie otwórz" : "Ukończ"} zadanie ${task.title}`} checked={task.is_completed} disabled={!permissions.edit_content || task.is_archived || folder.is_archived || project.is_archived} onChange={() => void toggleComplete(task)} type="checkbox" /></td>
+                      <td className="task-grid-title"><strong>{task.title}</strong>{task.description && <p>{task.description}</p>}{task.is_archived && <small>Zarchiwizowane</small>}</td>
+                      <td className="task-grid-files">{taskFiles.map((file) => <a className="task-file-link" href={`/api/v1/files/${file.id}/download/`} key={file.id}>📎 {file.original_name}</a>)}
+                        {canEditTask && <div className="task-file-actions">
+                          {unattachedFiles.length > 0 && <label className="task-file-select"><span className="visually-hidden">Przypnij plik do zadania {task.title}</span><select aria-label={`Przypnij plik do zadania ${task.title}`} defaultValue="" onChange={(event) => void attachFileToTask(event.target.value, task.id)}><option disabled value="">+ Plik z folderu</option>{unattachedFiles.map((file) => <option key={file.id} value={file.id}>{file.original_name}</option>)}</select></label>}
+                          <label className="button button-quiet task-file-upload">+ Zdjęcie lub dokument<input accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv" onChange={(event) => void uploadTaskFile(event, task.id)} type="file" /></label>
                         </div>}
-                        {task.is_archived && <small>Zarchiwizowane</small>}</div>
-                      {permissions.edit_content && !task.is_archived && !folder.is_archived && !project.is_archived && editingTaskId !== task.id && (
-                        <div className="task-actions">
-                          <button className="button button-quiet" onClick={() => { setEditingTaskId(task.id); setEditingTitle(task.title); setEditingDescription(task.description); }} type="button">Edytuj</button>
-                          <button className="button button-quiet" disabled={pending} onClick={() => void setTaskArchived(task, true)} type="button">Archiwizuj</button>
-                          <button className="button button-danger-quiet" disabled={pending} onClick={() => void deleteTask(task)} type="button">Usuń</button>
-                        </div>
-                      )}
-                      {permissions.edit_content && task.is_archived && !folder.is_archived && !project.is_archived && (
-                        <button className="button button-quiet" disabled={pending} onClick={() => void setTaskArchived(task, false)} type="button">Przywróć</button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                      </td>
+                      <td className="task-grid-actions">{canEditTask && editingTaskId !== task.id ? <>
+                        <button className="button button-quiet" onClick={() => { setEditingTaskId(task.id); setEditingTitle(task.title); setEditingDescription(task.description); }} type="button">Edytuj</button>
+                        <button className="button button-quiet" disabled={pending} onClick={() => void setTaskArchived(task, true)} type="button">Archiwizuj</button>
+                        <button className="button button-danger-quiet" disabled={pending} onClick={() => void deleteTask(task)} type="button">Usuń</button>
+                      </> : permissions.edit_content && task.is_archived && !folder.is_archived && !project.is_archived ? <button className="button button-quiet" disabled={pending} onClick={() => void setTaskArchived(task, false)} type="button">Przywróć</button> : null}</td>
+                    </tr>;
+                  })}</tbody>
+                </table></div>
               ) : (
                 <div className="empty-card compact-empty"><h3>Brak zadań</h3><p>Dodaj pierwsze zadanie. Pusty folder ma postęp 0%.</p></div>
               )}
