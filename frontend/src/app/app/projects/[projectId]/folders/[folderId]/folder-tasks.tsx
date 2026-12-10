@@ -6,6 +6,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { AppNav, type AppUser } from "@/app/app-nav";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { Modal } from "@/components/modal";
 import FolderFiles from "./folder-files";
 import FolderComponents from "./folder-components";
 import FolderNotesLinks from "./folder-notes-links";
@@ -37,6 +38,10 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [activeTab, setActiveTab] = useState<"tasks" | "components" | "files" | "notes">("tasks");
+  const [addingTask, setAddingTask] = useState(false);
+  const [editingFolder, setEditingFolder] = useState(false);
+  const [folderName, setFolderName] = useState("");
+  const [folderDescription, setFolderDescription] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -80,6 +85,7 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
       });
       setTitle("");
       setDescription("");
+      setAddingTask(false);
       await load();
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
@@ -116,6 +122,21 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
     } finally {
       setPending(false);
     }
+  }
+
+  function openFolderEditor() {
+    setFolderName(folder?.name ?? "");
+    setFolderDescription(folder?.description ?? "");
+    setEditingFolder(true);
+  }
+
+  async function saveFolder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setPending(true); setError("");
+    try {
+      await apiRequest(`/api/v1/projects/folders/${folderId}/`, { method: "PATCH", body: JSON.stringify({ name: folderName, description: folderDescription }) });
+      setEditingFolder(false); await load();
+    } catch (requestError) { setError(apiErrorMessage(requestError)); }
+    finally { setPending(false); }
   }
 
   async function setTaskArchived(task: Task, archived: boolean) {
@@ -180,7 +201,7 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
             <div className="page-heading folder-heading">
               <div><p className="eyebrow">Folder · {folder.progress_percent}% postępu</p><h1>{folder.name}</h1><p className="intro">{folder.description || "Brak opisu folderu."}</p></div>
               <div className="folder-heading-actions">
-                {permissions.manage_project && <Link className="button button-secondary" href={`/app/projects/${projectId}/folders/${folderId}/edit`}>Edytuj folder</Link>}
+                {permissions.manage_project && <button className="button button-secondary" onClick={openFolderEditor} type="button">Edytuj folder</button>}
                 <Link className="button button-quiet" href={`/app/projects/${projectId}`}>Mapa projektu</Link>
               </div>
             </div>
@@ -195,15 +216,7 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
               <div className="section-heading"><div><h2>Zadania</h2><p>{folder.tasks_completed} ukończonych z {folder.tasks_total} aktywnych</p></div>
                 <label className="checkbox-line"><input checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} type="checkbox" />Pokaż zarchiwizowane</label>
               </div>
-              {permissions.edit_content && !folder.is_archived && !project.is_archived && (
-                <form className="task-create-form" onSubmit={createTask}>
-                  <label htmlFor="task-title">Nowe zadanie</label>
-                  <input id="task-title" maxLength={240} onChange={(event) => setTitle(event.target.value)} placeholder="Nazwa zadania" required value={title} />
-                  <label htmlFor="task-description">Opis (opcjonalnie)</label>
-                  <textarea id="task-description" maxLength={8000} onChange={(event) => setDescription(event.target.value)} placeholder="Krótki opis" rows={2} value={description} />
-                  <button className="button button-primary" disabled={pending} type="submit">{pending ? "Dodawanie…" : "+ Dodaj zadanie"}</button>
-                </form>
-              )}
+              {permissions.edit_content && !folder.is_archived && !project.is_archived && <button className="button button-primary" onClick={() => setAddingTask(true)} type="button">+ Dodaj zadanie</button>}
               {tasks.length ? (
                 <ul className="task-list">
                   {tasks.map((task) => (
@@ -215,18 +228,7 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
                         onChange={() => void toggleComplete(task)}
                         type="checkbox"
                       />
-                      {editingTaskId === task.id ? (
-                        <div className="task-edit-fields">
-                          <label className="visually-hidden" htmlFor={`task-title-${task.id}`}>Tytuł</label>
-                          <input id={`task-title-${task.id}`} maxLength={240} onChange={(event) => setEditingTitle(event.target.value)} value={editingTitle} />
-                          <label className="visually-hidden" htmlFor={`task-description-${task.id}`}>Opis</label>
-                          <textarea id={`task-description-${task.id}`} maxLength={8000} onChange={(event) => setEditingDescription(event.target.value)} rows={2} value={editingDescription} />
-                          <button className="button button-primary" disabled={pending} onClick={() => void saveTask(task.id)} type="button">Zapisz</button>
-                          <button className="button button-quiet" onClick={() => setEditingTaskId(null)} type="button">Anuluj</button>
-                        </div>
-                      ) : (
-                        <div className="task-copy"><strong>{task.title}</strong>{task.description && <p>{task.description}</p>}{task.is_archived && <small>Zarchiwizowane</small>}</div>
-                      )}
+                      <div className="task-copy"><strong>{task.title}</strong>{task.description && <p>{task.description}</p>}{task.is_archived && <small>Zarchiwizowane</small>}</div>
                       {permissions.edit_content && !task.is_archived && !folder.is_archived && !project.is_archived && editingTaskId !== task.id && (
                         <div className="task-actions">
                           <button className="button button-quiet" onClick={() => { setEditingTaskId(task.id); setEditingTitle(task.title); setEditingDescription(task.description); }} type="button">Edytuj</button>
@@ -250,6 +252,21 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
           </section>
         </div>
       </main>
+      {addingTask && <Modal title="Nowe zadanie" onClose={() => setAddingTask(false)}><form className="form-stack" onSubmit={createTask}>
+        <label htmlFor="task-title">Nazwa zadania</label><input id="task-title" maxLength={240} onChange={(event) => setTitle(event.target.value)} placeholder="Nazwa zadania" required value={title} />
+        <label htmlFor="task-description">Opis (opcjonalnie)</label><textarea id="task-description" maxLength={8000} onChange={(event) => setDescription(event.target.value)} placeholder="Krótki opis" rows={3} value={description} />
+        <div className="form-actions"><button className="button button-quiet" onClick={() => setAddingTask(false)} type="button">Anuluj</button><button className="button button-primary" disabled={pending} type="submit">{pending ? "Dodawanie…" : "Dodaj zadanie"}</button></div>
+      </form></Modal>}
+      {editingTaskId && <Modal title="Edytuj zadanie" onClose={() => setEditingTaskId(null)}><form className="form-stack" onSubmit={(event) => { event.preventDefault(); void saveTask(editingTaskId); }}>
+        <label htmlFor="editing-task-title">Nazwa zadania</label><input id="editing-task-title" maxLength={240} onChange={(event) => setEditingTitle(event.target.value)} required value={editingTitle} />
+        <label htmlFor="editing-task-description">Opis</label><textarea id="editing-task-description" maxLength={8000} onChange={(event) => setEditingDescription(event.target.value)} rows={3} value={editingDescription} />
+        <div className="form-actions"><button className="button button-quiet" onClick={() => setEditingTaskId(null)} type="button">Anuluj</button><button className="button button-primary" disabled={pending} type="submit">{pending ? "Zapisywanie…" : "Zapisz zadanie"}</button></div>
+      </form></Modal>}
+      {editingFolder && <Modal title="Edytuj folder" onClose={() => setEditingFolder(false)}><form className="form-stack" onSubmit={saveFolder}>
+        <label htmlFor="editing-folder-name">Nazwa folderu</label><input id="editing-folder-name" maxLength={160} onChange={(event) => setFolderName(event.target.value)} required value={folderName} />
+        <label htmlFor="editing-folder-description">Opis</label><textarea id="editing-folder-description" maxLength={4000} onChange={(event) => setFolderDescription(event.target.value)} rows={3} value={folderDescription} />
+        <div className="form-actions"><button className="button button-quiet" onClick={() => setEditingFolder(false)} type="button">Anuluj</button><button className="button button-primary" disabled={pending} type="submit">{pending ? "Zapisywanie…" : "Zapisz folder"}</button></div>
+      </form></Modal>}
     </div>
   );
 }

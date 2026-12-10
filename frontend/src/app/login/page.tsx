@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 
 import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { BrandMark } from "@/components/brand-mark";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -35,7 +36,7 @@ export default function LoginPage() {
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="login-title">
         <Link className="brand" href="/" aria-label="MachineCore">
-          <span className="brand-mark" aria-hidden="true">M</span>
+          <BrandMark />
           <span>MachineCore</span>
         </Link>
         <p className="eyebrow">Przestrzeń projektowa</p>

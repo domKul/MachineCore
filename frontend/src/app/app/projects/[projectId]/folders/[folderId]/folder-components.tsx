@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { Modal } from "@/components/modal";
 
 type Component = { id: string; name: string; manufacturer: string; part_number: string; default_unit_price: string | null; currency: string; tax_basis: string; is_archived: boolean };
 type FolderComponent = { id: string; component_id: string; component_name: string; manufacturer: string; part_number: string; quantity: string; unit: string; unit_price: string | null; currency: string; tax_basis: string; item_url: string; amount: string | null; is_archived: boolean };
@@ -32,6 +33,14 @@ export default function FolderComponents({ folderId, editable }: { folderId: str
   const [priceUnknown, setPriceUnknown] = useState(false);
   const [error, setError] = useState("");
   const [history, setHistory] = useState<Record<string, History[]>>({});
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<FolderComponent | null>(null);
+  const [editQuantity, setEditQuantity] = useState("");
+  const [editUnit, setEditUnit] = useState("");
+  const [editPrice, setEditPrice] = useState("");
+  const [editCurrency, setEditCurrency] = useState("");
+  const [editTax, setEditTax] = useState("unknown");
+  const [editUrl, setEditUrl] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -57,9 +66,9 @@ export default function FolderComponents({ folderId, editable }: { folderId: str
 
   const selectedComponent = catalog.find((component) => component.id === componentId);
 
-  async function addComponent(event: FormEvent<HTMLFormElement>) {
+  async function addComponent(event: FormEvent<HTMLFormElement>): Promise<boolean> {
     event.preventDefault();
-    if (!componentId) return;
+    if (!componentId) return false;
     setError("");
     const body: Record<string, string | null> = { component_id: componentId, quantity, unit };
     if (overridePrice) body.unit_price = priceUnknown ? null : unitPrice;
@@ -72,27 +81,24 @@ export default function FolderComponents({ folderId, editable }: { folderId: str
       setUnitPrice("");
       setPriceUnknown(false);
       await load();
+      return true;
     } catch (requestError) { setError(apiErrorMessage(requestError)); }
+    return false;
   }
 
-  async function editRow(row: FolderComponent) {
-    const nextQuantity = window.prompt("Ilość", row.quantity);
-    if (!nextQuantity?.trim()) return;
-    const nextUnit = window.prompt("Jednostka", row.unit);
-    if (!nextUnit?.trim()) return;
-    const nextPrice = window.prompt("Cena przyjęta dla projektu (puste pole oznacza brak ceny)", row.unit_price ?? "");
-    if (nextPrice === null) return;
-    const nextCurrency = window.prompt("Waluta (kod ISO 4217)", row.currency);
-    if (!nextCurrency?.trim()) return;
-    const nextTax = window.prompt("Podstawa ceny: net, gross lub unknown", row.tax_basis);
-    if (!nextTax?.trim()) return;
-    const nextUrl = window.prompt("Link właściwy dla tej pozycji (opcjonalnie)", row.item_url);
-    if (nextUrl === null) return;
+  function editRow(row: FolderComponent) {
+    setEditing(row); setEditQuantity(row.quantity); setEditUnit(row.unit); setEditPrice(row.unit_price ?? "");
+    setEditCurrency(row.currency); setEditTax(row.tax_basis); setEditUrl(row.item_url);
+  }
+
+  async function saveRow(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!editing) return;
     try {
-      await apiRequest(`/api/v1/folder-components/${row.id}/`, {
+      await apiRequest(`/api/v1/folder-components/${editing.id}/`, {
         method: "PATCH",
-        body: JSON.stringify({ quantity: nextQuantity, unit: nextUnit, unit_price: nextPrice.trim() || null, currency: nextCurrency, tax_basis: nextTax, item_url: nextUrl }),
+        body: JSON.stringify({ quantity: editQuantity, unit: editUnit, unit_price: editPrice.trim() || null, currency: editCurrency, tax_basis: editTax, item_url: editUrl }),
       });
+      setEditing(null);
       await load();
     } catch (requestError) { setError(apiErrorMessage(requestError)); }
   }
@@ -120,8 +126,8 @@ export default function FolderComponents({ folderId, editable }: { folderId: str
     <section className="resource-panel component-panel" aria-labelledby="components-heading">
       <div className="section-heading"><div><h2 id="components-heading">Komponenty</h2><p>Katalog firmy i ceny przyjęte w tym folderze.</p></div><Link className="button button-secondary" href="/app/components">Otwórz katalog</Link></div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      {editable && <form className="resource-create-card component-add-form" onSubmit={addComponent}>
-        <h3>Dodaj pozycję z katalogu</h3>
+      {editable && <button className="button button-primary" onClick={() => setAdding(true)} type="button">+ Dodaj pozycję z katalogu</button>}
+      {editable && adding && <Modal title="Dodaj pozycję z katalogu" onClose={() => setAdding(false)}><form className="form-stack component-add-form" onSubmit={async (event) => { if (await addComponent(event)) setAdding(false); }}>
         <label htmlFor="component-search">Wyszukaj komponent</label>
         <input id="component-search" onChange={(event) => setSearch(event.target.value)} placeholder="Nazwa, producent lub numer katalogowy" value={search} />
         <label htmlFor="component-select">Komponent</label>
@@ -139,9 +145,9 @@ export default function FolderComponents({ folderId, editable }: { folderId: str
           <label className="checkbox-line"><input checked={priceUnknown} onChange={(event) => setPriceUnknown(event.target.checked)} type="checkbox" />Cena nieznana</label>
         </div>}
         {selectedComponent && !overridePrice && <p className="form-hint">Pozycja skopiuje cenę katalogową {money(selectedComponent.default_unit_price, selectedComponent.currency)}. Późniejsze zmiany katalogu nie zmienią tej pozycji.</p>}
-        <button className="button button-primary" disabled={!componentId} type="submit">Dodaj do folderu</button>
         {catalog.length === 0 && <p className="empty-inline">Nie znaleziono aktywnych komponentów. Osoba zarządzająca katalogiem może dodać nowy.</p>}
-      </form>}
+        <div className="form-actions"><button className="button button-quiet" onClick={() => setAdding(false)} type="button">Anuluj</button><button className="button button-primary" disabled={!componentId} type="submit">Dodaj do folderu</button></div>
+      </form></Modal>}
       {rows.length ? <div className="component-table-wrap"><table className="component-table"><thead><tr><th>Komponent</th><th>Ilość</th><th>Cena jednostkowa</th><th>Wartość</th><th>Link</th><th>Akcje</th></tr></thead><tbody>
         {rows.map((row) => <tr key={row.id}>
           <td><strong>{row.component_name}</strong>{row.part_number && <small>{row.manufacturer} · {row.part_number}</small>}<small>{row.tax_basis === "net" ? "Netto" : row.tax_basis === "gross" ? "Brutto" : "Podstawa nieznana"}</small></td>
@@ -149,12 +155,21 @@ export default function FolderComponents({ folderId, editable }: { folderId: str
           <td>{money(row.unit_price, row.currency)}</td>
           <td>{money(row.amount, row.currency)}</td>
           <td>{row.item_url ? <a href={row.item_url} rel="noopener noreferrer" target="_blank">Otwórz</a> : "—"}</td>
-          <td><div className="component-row-actions">{editable && <button className="button button-quiet" onClick={() => void editRow(row)} type="button">Edytuj</button>}<button className="button button-quiet" onClick={() => void toggleHistory(row)} type="button">Historia</button>{editable && <button className="button button-danger-quiet" onClick={() => void removeRow(row)} type="button">Usuń</button>}</div></td>
+          <td><div className="component-row-actions">{editable && <button className="button button-quiet" onClick={() => editRow(row)} type="button">Edytuj</button>}<button className="button button-quiet" onClick={() => void toggleHistory(row)} type="button">Historia</button>{editable && <button className="button button-danger-quiet" onClick={() => void removeRow(row)} type="button">Usuń</button>}</div></td>
         </tr>)}
       </tbody></table>
       {rows.map((row) => history[row.id] && <section className="price-history-panel" key={`${row.id}-history`}><h3>Historia ceny · {row.component_name}</h3>{history[row.id].length ? <ul>{history[row.id].map((entry) => <li key={entry.id}><span>{entry.old_amount ?? "—"} {entry.old_currency} → {entry.new_amount ?? "—"} {entry.new_currency}</span><small>{entry.actor_name} · {new Date(entry.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}</small></li>)}</ul> : <p className="empty-inline">Brak zmian cen.</p>}</section>)}
       </div> : <div className="empty-card compact-empty"><h3>Brak komponentów w folderze</h3><p>Dodaj pozycję z katalogu firmy.</p></div>}
       {totals.length > 0 && <section className="cost-totals" aria-label="Podsumowanie kosztów"><h3>Podsumowanie kosztów</h3><ul>{totals.map((total) => <li key={`${total.currency}-${total.tax_basis}-${total.unit}`}><span>{total.tax_basis === "net" ? "Netto" : total.tax_basis === "gross" ? "Brutto" : "Podstawa nieznana"} · {total.currency} · {total.unit}</span><strong>{money(total.amount, total.currency)}</strong>{total.missing_price_count > 0 && <small>{total.missing_price_count} pozycji bez ceny</small>}</li>)}</ul></section>}
+      {editing && <Modal title={`Edytuj: ${editing.component_name}`} onClose={() => setEditing(null)}><form className="form-stack" onSubmit={saveRow}>
+        <label htmlFor="edit-component-quantity">Ilość</label><input id="edit-component-quantity" min="0.0001" onChange={(event) => setEditQuantity(event.target.value)} required step="0.0001" type="number" value={editQuantity} />
+        <label htmlFor="edit-component-unit">Jednostka</label><input id="edit-component-unit" maxLength={32} onChange={(event) => setEditUnit(event.target.value)} required value={editUnit} />
+        <label htmlFor="edit-component-price">Cena jednostkowa (puste pole oznacza brak ceny)</label><input id="edit-component-price" min="0" onChange={(event) => setEditPrice(event.target.value)} step="0.0001" type="number" value={editPrice} />
+        <label htmlFor="edit-component-currency">Waluta</label><input id="edit-component-currency" maxLength={3} onChange={(event) => setEditCurrency(event.target.value.toUpperCase())} required value={editCurrency} />
+        <label htmlFor="edit-component-tax">Podstawa ceny</label><select id="edit-component-tax" onChange={(event) => setEditTax(event.target.value)} value={editTax}><option value="unknown">Nieznana</option><option value="net">Netto</option><option value="gross">Brutto</option></select>
+        <label htmlFor="edit-component-url">Link (opcjonalnie)</label><input id="edit-component-url" maxLength={2048} onChange={(event) => setEditUrl(event.target.value)} type="url" value={editUrl} />
+        <div className="form-actions"><button className="button button-quiet" onClick={() => setEditing(null)} type="button">Anuluj</button><button className="button button-primary" type="submit">Zapisz pozycję</button></div>
+      </form></Modal>}
     </section>
   );
 }

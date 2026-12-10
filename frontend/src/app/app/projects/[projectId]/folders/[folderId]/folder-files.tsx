@@ -1,8 +1,9 @@
 "use client";
 
-import { type ChangeEvent, useCallback, useEffect, useState } from "react";
+import { type ChangeEvent, type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { apiErrorMessage, apiRequest, apiUpload } from "@/lib/api";
+import { Modal } from "@/components/modal";
 
 type FileAsset = {
   id: string;
@@ -30,6 +31,10 @@ export default function FolderFiles({ folderId, folders, editable }: { folderId:
   const [description, setDescription] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [editingFile, setEditingFile] = useState<FileAsset | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -74,13 +79,13 @@ export default function FolderFiles({ folderId, folders, editable }: { folderId:
     }
   }
 
-  async function rename(file: FileAsset) {
-    const name = window.prompt("Nazwa pliku", file.original_name);
-    if (!name?.trim()) return;
-    const nextDescription = window.prompt("Opis pliku", file.description);
-    if (nextDescription === null) return;
+  function rename(file: FileAsset) { setEditingFile(file); setEditName(file.original_name); setEditDescription(file.description); }
+
+  async function saveFile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!editingFile) return;
     try {
-      await apiRequest(`/api/v1/files/${file.id}/`, { method: "PATCH", body: JSON.stringify({ name: name.trim(), description: nextDescription }) });
+      await apiRequest(`/api/v1/files/${editingFile.id}/`, { method: "PATCH", body: JSON.stringify({ name: editName.trim(), description: editDescription }) });
+      setEditingFile(null);
       await load();
     } catch (requestError) { setError(apiErrorMessage(requestError)); }
   }
@@ -122,13 +127,15 @@ export default function FolderFiles({ folderId, folders, editable }: { folderId:
     <section className="resource-panel" aria-labelledby="files-heading">
       <div className="section-heading"><div><h2 id="files-heading">Pliki</h2><p>{files.length} plików w folderze</p></div></div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      {editable && <div className="resource-create-card file-drop-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const file = event.dataTransfer.files[0]; if (file) void sendFile(file); }}>
+      {editable && <button className="button button-primary" onClick={() => setUploadOpen(true)} type="button">+ Dodaj plik</button>}
+      {editable && uploadOpen && <Modal title="Dodaj plik" onClose={() => progress === null && setUploadOpen(false)}><div className="resource-create-card file-drop-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const file = event.dataTransfer.files[0]; if (file) { void sendFile(file).then(() => setUploadOpen(false)); } }}>
         <label htmlFor="file-description">Opis pliku (opcjonalnie)</label>
         <input id="file-description" maxLength={4000} onChange={(event) => setDescription(event.target.value)} value={description} />
         <label className="button button-primary file-picker" htmlFor="file-input">Wybierz plik lub przeciągnij go tutaj</label>
-        <input className="visually-hidden" disabled={progress !== null} id="file-input" onChange={(event) => void upload(event)} type="file" />
+        <input className="visually-hidden" disabled={progress !== null} id="file-input" onChange={(event) => { void upload(event).then(() => setUploadOpen(false)); }} type="file" />
         {progress !== null && <p role="status">Przesyłanie pliku: {progress}%</p>}
-      </div>}
+        <div className="form-actions"><button className="button button-quiet" disabled={progress !== null} onClick={() => setUploadOpen(false)} type="button">Zamknij</button></div>
+      </div></Modal>}
       {previewed && <section className="file-preview-panel" aria-label={`Podgląd pliku ${previewed.original_name}`}>
         <div className="section-heading"><h3>{previewed.original_name}</h3><button className="button button-quiet" onClick={() => setPreviewId(null)} type="button">Zamknij podgląd</button></div>
         <iframe className="file-preview-frame" sandbox="" src={`/api/v1/files/${previewed.id}/preview/`} title={`Podgląd pliku ${previewed.original_name}`} />
@@ -147,6 +154,7 @@ export default function FolderFiles({ folderId, folders, editable }: { folderId:
           {editable && <button className="button button-danger-quiet" onClick={() => void remove(file)} type="button">Usuń</button>}
         </div>
       </li>)}</ul> : <div className="empty-card compact-empty"><h3>Brak plików</h3><p>Dodaj dokumentację, obrazy lub inne pliki projektu.</p></div>}
+      {editingFile && <Modal title="Edytuj plik" onClose={() => setEditingFile(null)}><form className="form-stack" onSubmit={saveFile}><label htmlFor="edit-file-name">Nazwa pliku</label><input id="edit-file-name" maxLength={255} onChange={(event) => setEditName(event.target.value)} required value={editName} /><label htmlFor="edit-file-description">Opis</label><textarea id="edit-file-description" maxLength={4000} onChange={(event) => setEditDescription(event.target.value)} rows={3} value={editDescription} /><div className="form-actions"><button className="button button-quiet" onClick={() => setEditingFile(null)} type="button">Anuluj</button><button className="button button-primary" type="submit">Zapisz</button></div></form></Modal>}
       <p className="file-storage-note">Usunięte pliki pozostają w prywatnym magazynie do ustalenia polityki retencji.</p>
     </section>
   );

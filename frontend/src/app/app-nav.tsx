@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { BrandMark } from "@/components/brand-mark";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { ProjectCreateModal } from "@/app/app/projects/project-create-modal";
 
 export type AppUser = {
   id: string;
@@ -14,9 +16,126 @@ export type AppUser = {
   is_platform_admin: boolean;
 };
 
+type Organization = { id: string; name: string; role: string };
+type Project = { id: string; name: string; is_archived: boolean; permissions: { manage_project: boolean } };
+type Folder = { id: string; name: string; progress_percent: number; is_archived: boolean };
+
+type OrganizationList = { active_organization_id: string | null; organizations: Organization[] };
+
+function roleLabel(role?: string) {
+  if (role === "owner") return "Właściciel";
+  if (role === "admin") return "Administrator";
+  if (role === "project_manager") return "Kierownik projektu";
+  return "Członek firmy";
+}
+
 export function AppNav({ user }: { user: AppUser }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [activeOrganizationId, setActiveOrganizationId] = useState<string | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectFolders, setProjectFolders] = useState<Record<string, Folder[]>>({});
+  const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({});
+  const [loadingFolders, setLoadingFolders] = useState<Record<string, boolean>>({});
+  const [showArchivedProjects, setShowArchivedProjects] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [error, setError] = useState("");
+  const activeOrganization = organizations.find((organization) => organization.id === activeOrganizationId);
+  const canCreateProject = ["owner", "admin", "project_manager"].includes(activeOrganization?.role ?? "");
+
+  const loadProjects = useCallback(async (includeArchived = showArchivedProjects) => {
+    if (!activeOrganizationId) {
+      setProjects([]);
+      return;
+    }
+    try {
+      const result = await apiRequest<{ projects: Project[] }>(
+        `/api/v1/projects/${includeArchived ? "?include_archived=true" : ""}`,
+      );
+      setProjects(result.projects);
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    }
+  }, [activeOrganizationId, showArchivedProjects]);
+
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void apiRequest<OrganizationList>("/api/v1/organizations/")
+        .then(async (result) => {
+          if (!active) return;
+          setOrganizations(result.organizations);
+          setActiveOrganizationId(result.active_organization_id);
+          if (!result.active_organization_id) {
+            setProjects([]);
+            return;
+          }
+          const projectResult = await apiRequest<{ projects: Project[] }>("/api/v1/projects/");
+          if (active) setProjects(projectResult.projects);
+        })
+        .catch((requestError) => {
+          if (active) setError(apiErrorMessage(requestError));
+        });
+    }, 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [pathname]);
+
+  const loadFolders = useCallback(async (projectId: string) => {
+    if (projectFolders[projectId] || loadingFolders[projectId]) return;
+    setLoadingFolders((current) => ({ ...current, [projectId]: true }));
+    try {
+      const result = await apiRequest<{ folders: Folder[] }>(`/api/v1/projects/${projectId}/`);
+      setProjectFolders((current) => ({ ...current, [projectId]: result.folders }));
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    } finally {
+      setLoadingFolders((current) => ({ ...current, [projectId]: false }));
+    }
+  }, [loadingFolders, projectFolders]);
+
+  const routeProjectId = useMemo(() => {
+    const match = pathname.match(/^\/app\/projects\/([0-9a-f-]{36})(?:\/|$)/i);
+    return match?.[1] ?? null;
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!routeProjectId) return;
+    const timer = window.setTimeout(() => {
+      setExpandedProjects((current) => ({ ...current, [routeProjectId]: true }));
+      void loadFolders(routeProjectId);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadFolders, routeProjectId]);
+
+  async function switchOrganization(organizationId: string) {
+    if (!organizationId || organizationId === activeOrganizationId) return;
+    setError("");
+    try {
+      await apiRequest("/api/v1/organizations/switch/", {
+        method: "POST",
+        body: JSON.stringify({ organization_id: organizationId }),
+      });
+      setActiveOrganizationId(organizationId);
+      setProjectFolders({});
+      setExpandedProjects({});
+      setMobileOpen(false);
+      router.push("/app/projects");
+      router.refresh();
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    }
+  }
+
+  async function toggleProject(projectId: string) {
+    const expand = !expandedProjects[projectId];
+    setExpandedProjects((current) => ({ ...current, [projectId]: expand }));
+    if (expand) await loadFolders(projectId);
+  }
 
   async function signOut() {
     setError("");
@@ -30,23 +149,117 @@ export function AppNav({ user }: { user: AppUser }) {
   }
 
   return (
-    <header className="app-header">
-      <Link className="brand" href="/app" aria-label="MachineCore — przestrzeń robocza">
-        <span className="brand-mark" aria-hidden="true">M</span>
-        <span>MachineCore</span>
-      </Link>
-      <nav aria-label="Nawigacja konta" className="app-nav-links">
-        <Link href="/app">Firmy</Link>
-        <Link href="/app/projects">Projekty</Link>
-        <Link href="/app/components">Komponenty</Link>
-        <Link href="/app/settings/company">Ustawienia firmy</Link>
-        <Link href="/app/account">Moje konto</Link>
-      </nav>
-      <div className="user-menu">
-        <span>{user.first_name || user.email}</span>
-        <button className="button button-quiet" onClick={signOut} type="button">Wyloguj</button>
-      </div>
-      {error && <span className="nav-error" role="alert">{error}</span>}
-    </header>
+    <>
+      <button
+        aria-expanded={mobileOpen}
+        aria-label={mobileOpen ? "Zamknij menu" : "Otwórz menu"}
+        className="mobile-sidebar-toggle"
+        onClick={() => setMobileOpen((current) => !current)}
+        type="button"
+      >
+        <span /><span /><span />
+      </button>
+      {mobileOpen && <button aria-label="Zamknij menu" className="sidebar-backdrop" onClick={() => setMobileOpen(false)} type="button" />}
+      <aside className={`app-sidebar${mobileOpen ? " is-mobile-open" : ""}`} aria-label="Główna nawigacja">
+        <Link className="sidebar-brand" href="/app" onClick={() => setMobileOpen(false)}>
+          <BrandMark />
+          <span><strong>MachineCore</strong><small>ENGINEERING WORKSPACE</small></span>
+        </Link>
+
+        <div className="sidebar-company">
+          <label htmlFor="active-company">FIRMA</label>
+          <div className="sidebar-company-select">
+            <span className="sidebar-company-icon" aria-hidden="true">⌂</span>
+            <select
+              aria-label="Aktywna firma"
+              id="active-company"
+              onChange={(event) => void switchOrganization(event.target.value)}
+              value={activeOrganizationId ?? ""}
+            >
+              <option value="">Wybierz firmę</option>
+              {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
+            </select>
+          </div>
+          {activeOrganization && <small className="sidebar-company-role">{roleLabel(activeOrganization.role)}</small>}
+        </div>
+
+        <div className="sidebar-project-heading">
+          <span>PROJEKTY</span>
+          {canCreateProject && <button aria-label="Utwórz nowy projekt" className="sidebar-icon-button" onClick={() => setProjectModalOpen(true)} title="Nowy projekt" type="button">+</button>}
+        </div>
+        <nav className="sidebar-project-list" aria-label="Projekty firmy">
+          {!activeOrganizationId ? (
+            <p className="sidebar-empty">Wybierz firmę, aby zobaczyć projekty.</p>
+          ) : projects.length ? projects.map((project) => {
+            const expanded = !!expandedProjects[project.id];
+            const folders = (projectFolders[project.id] ?? []).filter((folder) => !folder.is_archived);
+            return (
+              <div className="sidebar-project-group" key={project.id}>
+                <div className={`sidebar-project-row${routeProjectId === project.id ? " is-active" : ""}`}>
+                  <button
+                    aria-label={`${expanded ? "Zwiń" : "Rozwiń"} foldery projektu ${project.name}`}
+                    aria-expanded={expanded}
+                    className="sidebar-expand-button"
+                    onClick={() => void toggleProject(project.id)}
+                    type="button"
+                  >
+                    <span className={`sidebar-chevron${expanded ? " is-open" : ""}`} />
+                  </button>
+                  <Link href={`/app/projects/${project.id}`} onClick={() => setMobileOpen(false)}>
+                    <span className="sidebar-project-glyph" aria-hidden="true">⌘</span>
+                    <span>{project.name}</span>
+                  </Link>
+                </div>
+                {expanded && (
+                  <div className="sidebar-folder-list">
+                    {loadingFolders[project.id] && <span className="sidebar-loading">Ładowanie folderów…</span>}
+                    {!loadingFolders[project.id] && folders.map((folder) => (
+                      <Link
+                        className={pathname === `/app/projects/${project.id}/folders/${folder.id}` ? "is-active" : ""}
+                        href={`/app/projects/${project.id}/folders/${folder.id}`}
+                        key={folder.id}
+                        onClick={() => setMobileOpen(false)}
+                      >
+                        <span className="sidebar-folder-glyph" aria-hidden="true" />
+                        <span>{folder.name}</span>
+                      </Link>
+                    ))}
+                    {!loadingFolders[project.id] && folders.length === 0 && <span className="sidebar-loading">Brak folderów</span>}
+                  </div>
+                )}
+              </div>
+            );
+          }) : <p className="sidebar-empty">Nie masz jeszcze projektów.</p>}
+          {activeOrganizationId && (
+            <label className="sidebar-archived-toggle">
+              <input checked={showArchivedProjects} onChange={(event) => { setShowArchivedProjects(event.target.checked); void loadProjects(event.target.checked); }} type="checkbox" />
+              Pokaż zarchiwizowane
+            </label>
+          )}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <Link className={`sidebar-utility-link${pathname.startsWith("/app/components") ? " is-active" : ""}`} href="/app/components" onClick={() => setMobileOpen(false)}>
+            <span aria-hidden="true">◈</span> Katalog komponentów
+          </Link>
+          <details className="sidebar-menu-group">
+            <summary><span><i aria-hidden="true">⚙</i> Ustawienia</span><span className="sidebar-menu-chevron" /></summary>
+            <div className="sidebar-menu-items">
+              <Link href="/app/settings/company" onClick={() => setMobileOpen(false)}>Firma i zespół</Link>
+            </div>
+          </details>
+          <details className="sidebar-menu-group">
+            <summary><span><i aria-hidden="true">◎</i> Moje konto</span><span className="sidebar-menu-chevron" /></summary>
+            <div className="sidebar-menu-items">
+              <span className="sidebar-account-email">{user.first_name || user.email}</span>
+              <Link href="/app/account" onClick={() => setMobileOpen(false)}>Profil i hasło</Link>
+              <button onClick={() => void signOut()} type="button">Wyloguj się</button>
+            </div>
+          </details>
+        </div>
+        {error && <p className="sidebar-error" role="alert">{error}</p>}
+      </aside>
+      <ProjectCreateModal open={projectModalOpen} onClose={() => setProjectModalOpen(false)} />
+    </>
   );
 }

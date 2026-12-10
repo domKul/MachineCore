@@ -15,9 +15,10 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 import { AppNav, type AppUser } from "@/app/app-nav";
+import { Modal } from "@/components/modal";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 
 type Progress = { progress_percent: number; tasks_completed: number; tasks_total: number };
@@ -102,6 +103,11 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [projectModalOpen, setProjectModalOpen] = useState(false);
+  const [folderModalOpen, setFolderModalOpen] = useState(false);
+  const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
+  const [formName, setFormName] = useState("");
+  const [formDescription, setFormDescription] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -231,6 +237,41 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
     if (node.type === "folder") router.push(`/app/projects/${projectId}/folders/${node.id}`);
   }
 
+  function openProjectEditor() {
+    if (!workspace) return;
+    setFormName(workspace.project.name);
+    setFormDescription(workspace.project.description);
+    setProjectModalOpen(true);
+  }
+
+  function openFolderEditor(folder: Folder) {
+    setEditingFolderId(folder.id);
+    setFormName(folder.name);
+    setFormDescription(folder.description);
+    setFolderModalOpen(true);
+  }
+
+  async function saveProject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true); setError("");
+    try {
+      await apiRequest(`/api/v1/projects/${projectId}/`, { method: "PATCH", body: JSON.stringify({ name: formName, description: formDescription }) });
+      setProjectModalOpen(false); await load();
+    } catch (requestError) { setError(apiErrorMessage(requestError)); }
+    finally { setPending(false); }
+  }
+
+  async function saveFolder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true); setError("");
+    try {
+      const path = editingFolderId ? `/api/v1/projects/folders/${editingFolderId}/` : `/api/v1/projects/${projectId}/folders/`;
+      await apiRequest(path, { method: editingFolderId ? "PATCH" : "POST", body: JSON.stringify({ name: formName, description: formDescription }) });
+      setFolderModalOpen(false); setEditingFolderId(null); await load();
+    } catch (requestError) { setError(apiErrorMessage(requestError)); }
+    finally { setPending(false); }
+  }
+
   if (!user || !workspace) {
     return (
       <main className="app-loading" role={error ? undefined : "status"}>
@@ -257,8 +298,8 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
           </div>
           <div className="project-map-actions">
             {workspace.permissions.manage_members && <Link className="button button-secondary" href={`/app/projects/${projectId}/members`}>Dostęp do projektu</Link>}
-            {workspace.permissions.manage_project && <Link className="button button-secondary" href={`/app/projects/${projectId}/edit`}>Edytuj projekt</Link>}
-            {workspace.permissions.manage_project && <Link className="button button-primary" href={`/app/projects/${projectId}/folders/new`}>+ Dodaj folder</Link>}
+            {workspace.permissions.manage_project && <button className="button button-secondary" onClick={openProjectEditor} type="button">Edytuj projekt</button>}
+            {workspace.permissions.manage_project && <button className="button button-primary" onClick={() => { setEditingFolderId(null); setFormName(""); setFormDescription(""); setFolderModalOpen(true); }} type="button">+ Dodaj folder</button>}
           </div>
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
@@ -319,7 +360,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
                     <div className="folder-order-actions" aria-label={`Kolejność folderu ${folder.name}`}>
                       <button aria-label={`Przenieś folder ${folder.name} wyżej`} className="button button-quiet" disabled={pending || index === 0} onClick={() => void moveFolder(folder.id, -1)} type="button">↑</button>
                       <button aria-label={`Przenieś folder ${folder.name} niżej`} className="button button-quiet" disabled={pending || index === workspace.folders.length - 1} onClick={() => void moveFolder(folder.id, 1)} type="button">↓</button>
-                      <Link className="button button-quiet" href={`/app/projects/${projectId}/folders/${folder.id}/edit`}>Edytuj</Link>
+                      <button className="button button-quiet" onClick={() => openFolderEditor(folder)} type="button">Edytuj</button>
                     </div>
                   )}
                 </article>
@@ -330,6 +371,16 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
           )}
         </section>
       </main>
+      {projectModalOpen && <Modal title="Edytuj projekt" onClose={() => setProjectModalOpen(false)}><form className="form-stack" onSubmit={saveProject}>
+        <label htmlFor="project-name">Nazwa projektu</label><input id="project-name" maxLength={160} onChange={(event) => setFormName(event.target.value)} required value={formName} />
+        <label htmlFor="project-description">Opis</label><textarea id="project-description" maxLength={4000} onChange={(event) => setFormDescription(event.target.value)} rows={4} value={formDescription} />
+        <div className="form-actions"><button className="button button-quiet" onClick={() => setProjectModalOpen(false)} type="button">Anuluj</button><button className="button button-primary" disabled={pending} type="submit">{pending ? "Zapisywanie…" : "Zapisz projekt"}</button></div>
+      </form></Modal>}
+      {folderModalOpen && <Modal title={editingFolderId ? "Edytuj folder" : "Nowy folder"} onClose={() => setFolderModalOpen(false)}><form className="form-stack" onSubmit={saveFolder}>
+        <label htmlFor="folder-name">Nazwa folderu</label><input id="folder-name" maxLength={160} onChange={(event) => setFormName(event.target.value)} required value={formName} />
+        <label htmlFor="folder-description">Opis</label><textarea id="folder-description" maxLength={4000} onChange={(event) => setFormDescription(event.target.value)} rows={4} value={formDescription} />
+        <div className="form-actions"><button className="button button-quiet" onClick={() => setFolderModalOpen(false)} type="button">Anuluj</button><button className="button button-primary" disabled={pending} type="submit">{pending ? "Zapisywanie…" : editingFolderId ? "Zapisz folder" : "Utwórz folder"}</button></div>
+      </form></Modal>}
     </div>
   );
 }

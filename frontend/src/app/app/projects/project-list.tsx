@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { AppNav, type AppUser } from "@/app/app-nav";
+import { ProjectCreateModal } from "@/app/app/projects/project-create-modal";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 
 type Project = {
@@ -19,18 +20,13 @@ type Project = {
 };
 
 type ProjectListResponse = { projects: Project[] };
-type FolderDraft = { key: number; name: string; description: string };
-
 export default function ProjectList() {
   const router = useRouter();
   const [user, setUser] = useState<AppUser | null>(null);
   const [companyRole, setCompanyRole] = useState("");
   const [projects, setProjects] = useState<Project[]>([]);
   const [showArchived, setShowArchived] = useState(false);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [folders, setFolders] = useState<FolderDraft[]>([]);
-  const [nextFolderKey, setNextFolderKey] = useState(0);
+  const [createOpen, setCreateOpen] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
@@ -59,40 +55,6 @@ export default function ProjectList() {
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
   }, [load]);
-
-  function addFolder() {
-    setFolders((current) => [...current, { key: nextFolderKey, name: "", description: "" }]);
-    setNextFolderKey((key) => key + 1);
-  }
-
-  function updateFolder(key: number, patch: Partial<FolderDraft>) {
-    setFolders((current) => current.map((folder) => (folder.key === key ? { ...folder, ...patch } : folder)));
-  }
-
-  async function createProject(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setNotice("");
-    setPending(true);
-    try {
-      const result = await apiRequest<{ project: { id: string } }>("/api/v1/projects/", {
-        method: "POST",
-        body: JSON.stringify({
-          name,
-          description,
-          folders: folders.map(({ name: folderName, description: folderDescription }) => ({
-            name: folderName,
-            description: folderDescription,
-          })),
-        }),
-      });
-      router.push(`/app/projects/${result.project.id}`);
-    } catch (requestError) {
-      setError(apiErrorMessage(requestError));
-    } finally {
-      setPending(false);
-    }
-  }
 
   async function setArchived(project: Project, archived: boolean) {
     if (archived && !window.confirm(`Zarchiwizować projekt „${project.name}”?`)) return;
@@ -132,10 +94,13 @@ export default function ProjectList() {
             <h1>Projekty</h1>
             <p className="intro">Otwórz mapę projektu, aby przejść do folderów i zadań.</p>
           </div>
-          <label className="checkbox-line">
-            <input checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} type="checkbox" />
-            Pokaż zarchiwizowane
-          </label>
+          <div className="project-list-actions">
+            <label className="checkbox-line">
+              <input checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} type="checkbox" />
+              Pokaż zarchiwizowane
+            </label>
+            {canCreate && <button className="button button-primary" onClick={() => setCreateOpen(true)} type="button">+ Nowy projekt</button>}
+          </div>
         </div>
 
         {error && <p className="form-error" role="alert">{error}</p>}
@@ -177,61 +142,8 @@ export default function ProjectList() {
           </section>
         )}
 
-        {canCreate && (
-          <section className="panel project-create-panel">
-            <div className="panel-heading">
-              <div>
-                <p className="eyebrow">Nowy obszar pracy</p>
-                <h2>Utwórz projekt</h2>
-              </div>
-            </div>
-            <form className="form-stack" onSubmit={createProject}>
-              <label htmlFor="project-name">Nazwa projektu</label>
-              <input id="project-name" maxLength={200} onChange={(event) => setName(event.target.value)} required value={name} />
-              <label htmlFor="project-description">Opis</label>
-              <textarea id="project-description" maxLength={8000} onChange={(event) => setDescription(event.target.value)} rows={3} value={description} />
-              <div className="folder-draft-heading">
-                <div>
-                  <h3>Foldery początkowe</h3>
-                  <p>Dodaj dowolną liczbę folderów z własnymi nazwami.</p>
-                </div>
-                <button className="button button-secondary" onClick={addFolder} type="button">+ Dodaj folder</button>
-              </div>
-              {folders.map((folder, index) => (
-                <fieldset className="folder-draft" key={folder.key}>
-                  <legend>Folder {index + 1}</legend>
-                  <label htmlFor={`folder-${folder.key}-name`}>Nazwa</label>
-                  <input
-                    id={`folder-${folder.key}-name`}
-                    maxLength={200}
-                    onChange={(event) => updateFolder(folder.key, { name: event.target.value })}
-                    required
-                    value={folder.name}
-                  />
-                  <label htmlFor={`folder-${folder.key}-description`}>Opis</label>
-                  <textarea
-                    id={`folder-${folder.key}-description`}
-                    maxLength={4000}
-                    onChange={(event) => updateFolder(folder.key, { description: event.target.value })}
-                    rows={2}
-                    value={folder.description}
-                  />
-                  <button
-                    className="subtle-link"
-                    onClick={() => setFolders((current) => current.filter((value) => value.key !== folder.key))}
-                    type="button"
-                  >
-                    Usuń folder początkowy
-                  </button>
-                </fieldset>
-              ))}
-              <button className="button button-primary" disabled={pending} type="submit">
-                {pending ? "Tworzenie…" : "Utwórz projekt"}
-              </button>
-            </form>
-          </section>
-        )}
       </main>
+      <ProjectCreateModal open={createOpen} onClose={() => setCreateOpen(false)} />
     </div>
   );
 }

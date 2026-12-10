@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { AppNav, type AppUser } from "@/app/app-nav";
+import { Modal } from "@/components/modal";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 
 type Component = {
@@ -50,6 +51,7 @@ export default function CatalogWorkspace() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -81,11 +83,13 @@ export default function CatalogWorkspace() {
   function beginEdit(component: Component) {
     setEditingId(component.id);
     setDraft({ ...component, default_unit_price: component.default_unit_price ?? "" });
+    setEditorOpen(true);
   }
 
   function cancelEdit() {
     setEditingId(null);
     setDraft(emptyDraft(defaultCurrency));
+    setEditorOpen(false);
   }
 
   async function saveComponent(event: FormEvent<HTMLFormElement>) {
@@ -134,11 +138,11 @@ export default function CatalogWorkspace() {
       {user && <AppNav user={user} />}
       <main className="content-wrap catalog-workspace">
         <nav className="breadcrumbs" aria-label="Okruszki nawigacyjne"><Link href="/app/projects">Projekty</Link><span aria-hidden="true">/</span><span>Katalog komponentów</span></nav>
-        <div className="page-heading project-heading"><div><p className="eyebrow">Katalog firmy</p><h1>Komponenty</h1><p className="intro">Wspólna lista części. Cena katalogowa nie zmienia wcześniejszych pozycji w projektach.</p></div><label className="checkbox-line"><input checked={includeArchived} onChange={(event) => { setOffset(0); setIncludeArchived(event.target.checked); }} type="checkbox" />Pokaż zarchiwizowane</label></div>
+        <div className="page-heading project-heading"><div><p className="eyebrow">Katalog firmy</p><h1>Komponenty</h1><p className="intro">Wspólna lista części. Cena katalogowa nie zmienia wcześniejszych pozycji w projektach.</p></div><div className="project-list-actions"><label className="checkbox-line"><input checked={includeArchived} onChange={(event) => { setOffset(0); setIncludeArchived(event.target.checked); }} type="checkbox" />Pokaż zarchiwizowane</label>{canManage && <button className="button button-primary" onClick={() => { setEditingId(null); setDraft(emptyDraft(defaultCurrency)); setEditorOpen(true); }} type="button">+ Dodaj komponent</button>}</div></div>
         {error && <p className="form-error" role="alert">{error}</p>}
         {notice && <p className="notice" role="status">{notice}</p>}
         <section className="catalog-toolbar"><label htmlFor="catalog-search">Szukaj po nazwie, producencie, numerze lub dostawcy</label><input id="catalog-search" onChange={(event) => { setOffset(0); setSearch(event.target.value); }} placeholder="np. serwomotor, ACME, M-104" value={search} /></section>
-        {canManage && <form className="catalog-editor resource-create-card" onSubmit={saveComponent}>
+        {canManage && editorOpen && <Modal size="large" title={editingId ? "Edytuj komponent" : "Dodaj komponent"} onClose={cancelEdit}><form className="catalog-editor resource-create-card" onSubmit={saveComponent}>
           <div className="section-heading"><h2>{editingId ? "Edytuj komponent" : "Dodaj komponent"}</h2>{editingId && <button className="button button-quiet" onClick={cancelEdit} type="button">Anuluj</button>}</div>
           <div className="catalog-form-grid">
             <label>Nazwa<input maxLength={240} onChange={(event) => setField("name", event.target.value)} required value={draft.name} /></label>
@@ -154,7 +158,7 @@ export default function CatalogWorkspace() {
             <label className="catalog-description-field">Opis<textarea maxLength={10000} onChange={(event) => setField("description", event.target.value)} rows={3} value={draft.description} /></label>
           </div>
           <button className="button button-primary" disabled={pending} type="submit">{pending ? "Zapisywanie…" : editingId ? "Zapisz komponent" : "Dodaj do katalogu"}</button>
-        </form>}
+        </form></Modal>}
         {!canManage && <p className="notice">Katalog możesz przeglądać. Właściciel lub administrator firmy zarządza jego wspólnymi pozycjami.</p>}
         {components.length ? <section className="catalog-list" aria-label="Komponenty katalogu">{components.map((component) => <article className={`catalog-card${component.is_archived ? " is-archived" : ""}`} key={component.id}>
           <div className="catalog-card-main"><div className="catalog-card-title"><div><h2>{component.name}</h2>{component.is_archived && <span className="role-badge">Zarchiwizowany</span>}</div><strong>{formatPrice(component.default_unit_price, component.currency)}</strong></div>
