@@ -32,6 +32,8 @@ Create projects with any number of user-named folders, folder task lists, projec
 
 **Acceptance:** project/folder creation is atomic and works end to end; progress follows v2.0 formulas including empty and archived folders; map positions survive a new session; tenant and project authorization are enforced.
 
+**Delivery:** completed on `codex/stage-3-project-workspace`. Projects, initial and later folders, atomic creation, archive/restore and ordering, task create/edit/complete/archive/delete, weighted progress and the shared React Flow map are implemented. All company members can read company projects; company managers have broad write access; assigned project managers/editors have role-scoped writes. API tests cover atomic creation, progress and archive rules, tenant isolation, project role scope and persisted map positions. Lint, typecheck, backend checks and production frontend build passed.
+
 ## Stage 4 — Files, notes and links
 
 Private persistent file storage, metadata, authorized upload/download/preview, folder notes and links.

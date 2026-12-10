@@ -75,7 +75,7 @@ export default function AppHomePage() {
         method: "POST",
         body: JSON.stringify({ organization_id: organizationId }),
       });
-      router.push("/app/settings/company");
+      router.push("/app/projects");
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
     } finally {

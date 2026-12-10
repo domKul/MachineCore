@@ -49,20 +49,22 @@ The product owner accepted the baseline and the role matrix below. A platform ad
 | View authorized company/project content | Yes | Yes | Assigned projects | Assigned projects | Read only |
 | Permanently erase business data | No ordinary role; separate controlled retention procedure |  |  |  |  |
 
-Project membership may narrow organization role access but never grant stronger capabilities. Exact project access defaults and project-member invitation rights must be resolved before Stage 3.
+### Approved project access default
 
-1. **Project access default (resolve before Stage 3):** preferred default is that active organization members can see projects unless an explicit restricted-project setting requires membership.
-2. **Map layout (resolve during Stage 3 UX):** one shared project layout for authorized editors; observers are read-only and cannot save movement.
-3. **RLS:** keep disabled initially and require application checks; decide later only after dedicated PostgreSQL transaction/connection tests.
-4. **File operations:** approve a private VPS volume as initial target; choose maximum file size, per-organization quota, retention/deletion window, preview allowlist and whether antivirus scanning is mandatory before upload activation.
-5. **AI integration:** approve OpenAI as preferred configurable provider or name another; choose maximum items/job, page bytes, timeout, retries and spend budget before Stage 6. Confirm manual approval for every accepted price (spec default).
-6. **SMTP:** provider/domain and confirmation/reset email sender are not known.
-7. **Backup/operations:** choose offsite provider, retention, key custodian, RPO/RTO and restore-drill owner before production.
-8. **Deployment scale:** approve Linux VPS target; provider, domain, resource size and monitoring owner remain open.
+Every active company member can view the company's projects. Project managers and editors can write only in projects with an active `ProjectMembership`; company owners/admins retain company-wide project access. Owners/admins manage assignments. Project managers are automatically assigned when they create a project. No private-project visibility toggle is included in the MVP.
+
+Project membership may narrow organization role access but never grant stronger capabilities. Project-member invitations and assignments are managed by company owners/admins.
+
+1. **RLS:** keep disabled initially and require application checks; decide later only after dedicated PostgreSQL transaction/connection tests.
+2. **File operations:** approve a private VPS volume as initial target; choose maximum file size, per-organization quota, retention/deletion window, preview allowlist and whether antivirus scanning is mandatory before upload activation.
+3. **AI integration:** approve OpenAI as preferred configurable provider or name another; choose maximum items/job, page bytes, timeout, retries and spend budget before Stage 6. Confirm manual approval for every accepted price (spec default).
+4. **SMTP:** provider/domain and confirmation/reset email sender are not known.
+5. **Backup/operations:** choose offsite provider, retention, key custodian, RPO/RTO and restore-drill owner before production.
+6. **Deployment scale:** approve Linux VPS target; provider, domain, resource size and monitoring owner remain open.
 
 ## Risks and mitigations
 
-- **Permission ambiguity:** wrong defaults can expose company projects. Resolve project access and explicit project membership behavior before Stage 3; test at least two tenants.
+- **Permission ambiguity:** project membership can be stale after role or company-membership changes. Recheck active company membership and role on each request; test at least two tenants.
 - **Single host and file volume:** host/disk failure can affect database and files. Encrypted offsite coordinated backups and restore drills are mandatory before production.
 - **AI extraction uncertainty and hostile pages:** prices may be absent, variants ambiguous, pages malicious or access blocked. Keep all results as proposals, require user approval and apply strict SSRF/egress controls.
 - **Cross-context coupling:** Django app boundaries alone do not guarantee DDD. Keep private models within owners and add dependency checks as modules are introduced.

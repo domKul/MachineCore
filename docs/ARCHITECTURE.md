@@ -101,4 +101,4 @@ The diagram describes dependency direction, not a requirement to create a reposi
 
 ## Open operational choices
 
-Exact role matrix, file quotas/retention/scanning, SMTP provider, AI model and cost limits, whether Redis/worker is needed, RPO/RTO, tenant scale and VPS sizing remain review items in `ARCHITECTURE_REVIEW.md`.
+File quotas/retention/scanning, SMTP provider, AI model and cost limits, whether Redis/worker is needed, RPO/RTO, tenant scale and VPS sizing remain review items in `ARCHITECTURE_REVIEW.md`. Project read visibility and assigned-write rules are recorded in ADR 0004.

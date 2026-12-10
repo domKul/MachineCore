@@ -1,0 +1,248 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
+
+import { AppNav, type AppUser } from "@/app/app-nav";
+import { apiErrorMessage, apiRequest } from "@/lib/api";
+
+type Progress = { progress_percent: number; tasks_completed: number; tasks_total: number };
+type Folder = { id: string; project_id: string; name: string; description: string; is_archived: boolean } & Progress;
+type Task = { id: string; title: string; description: string; is_completed: boolean; is_archived: boolean };
+type ProjectDetails = {
+  project: { id: string; name: string; is_archived: boolean };
+  folders: Folder[];
+  permissions: { manage_project: boolean; edit_content: boolean };
+};
+type TaskResponse = { tasks: Task[] };
+
+export default function FolderTasks({ projectId, folderId }: { projectId: string; folderId: string }) {
+  const router = useRouter();
+  const [user, setUser] = useState<AppUser | null>(null);
+  const [project, setProject] = useState<ProjectDetails["project"] | null>(null);
+  const [permissions, setPermissions] = useState<ProjectDetails["permissions"] | null>(null);
+  const [folder, setFolder] = useState<Folder | null>(null);
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [showArchived, setShowArchived] = useState(false);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState("");
+  const [editingDescription, setEditingDescription] = useState("");
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const [me, projectDetails, folderDetails, taskResult] = await Promise.all([
+        apiRequest<{ user: AppUser }>("/api/v1/auth/me/"),
+        apiRequest<ProjectDetails>(`/api/v1/projects/${projectId}/`),
+        apiRequest<{ folder: Folder }>(`/api/v1/projects/folders/${folderId}/`),
+        apiRequest<TaskResponse>(
+          `/api/v1/projects/folders/${folderId}/tasks/${showArchived ? "?include_archived=true" : ""}`,
+        ),
+      ]);
+      if (folderDetails.folder.project_id !== projectId) {
+        setError("Folder nie należy do tego projektu.");
+        return;
+      }
+      setUser(me.user);
+      setProject(projectDetails.project);
+      setPermissions(projectDetails.permissions);
+      setFolders(projectDetails.folders);
+      setFolder(folderDetails.folder);
+      setTasks(taskResult.tasks);
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+      if (apiErrorMessage(requestError).toLowerCase().includes("zaloguj")) router.replace("/login");
+    }
+  }, [folderId, projectId, router, showArchived]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+
+  async function createTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setPending(true);
+    try {
+      await apiRequest(`/api/v1/projects/folders/${folderId}/tasks/`, {
+        method: "POST",
+        body: JSON.stringify({ title, description }),
+      });
+      setTitle("");
+      setDescription("");
+      await load();
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function toggleComplete(task: Task) {
+    setError("");
+    try {
+      await apiRequest(`/api/v1/projects/tasks/${task.id}/complete/`, {
+        method: "POST",
+        body: JSON.stringify({ completed: !task.is_completed }),
+      });
+      await load();
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    }
+  }
+
+  async function saveTask(taskId: string) {
+    setError("");
+    setPending(true);
+    try {
+      await apiRequest(`/api/v1/projects/tasks/${taskId}/`, {
+        method: "PATCH",
+        body: JSON.stringify({ title: editingTitle, description: editingDescription }),
+      });
+      setEditingTaskId(null);
+      await load();
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function setTaskArchived(task: Task, archived: boolean) {
+    setError("");
+    setPending(true);
+    try {
+      await apiRequest(`/api/v1/projects/tasks/${task.id}/archive/`, {
+        method: "POST",
+        body: JSON.stringify({ archived }),
+      });
+      await load();
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function deleteTask(task: Task) {
+    if (!window.confirm(`Usunąć zadanie „${task.title}”? Tej operacji nie można cofnąć.`)) return;
+    setError("");
+    setPending(true);
+    try {
+      await apiRequest(`/api/v1/projects/tasks/${task.id}/`, { method: "DELETE" });
+      await load();
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (!user || !project || !folder || !permissions) {
+    return (
+      <main className="app-loading" role={error ? undefined : "status"}>
+        {error ? <div className="load-error-state"><p role="alert">{error}</p><Link className="button button-secondary" href={`/app/projects/${projectId}`}>Wróć do mapy projektu</Link></div> : "Ładowanie folderu…"}
+      </main>
+    );
+  }
+
+  return (
+    <div className="app-page">
+      <AppNav user={user} />
+      <main className="content-wrap project-workspace-wrap">
+        <nav aria-label="Okruszki nawigacyjne" className="breadcrumbs">
+          <Link href="/app/projects">Projekty</Link><span aria-hidden="true">/</span>
+          <Link href={`/app/projects/${projectId}`}>{project.name}</Link><span aria-hidden="true">/</span><span>{folder.name}</span>
+        </nav>
+        <div className="folder-workspace-layout">
+          <aside className="folder-rail" aria-label="Foldery projektu">
+            <Link className="folder-rail-project" href={`/app/projects/${projectId}`}>← Mapa projektu</Link>
+            <h2>Foldery</h2>
+            <nav>
+              {folders.map((item) => (
+                <Link className={item.id === folderId ? "is-current" : ""} href={`/app/projects/${projectId}/folders/${item.id}`} key={item.id}>
+                  <span>{item.name}</span><small>{item.progress_percent}%</small>
+                </Link>
+              ))}
+            </nav>
+          </aside>
+          <section className="folder-task-content">
+            <div className="page-heading folder-heading">
+              <div><p className="eyebrow">Folder · {folder.progress_percent}% postępu</p><h1>{folder.name}</h1><p className="intro">{folder.description || "Brak opisu folderu."}</p></div>
+              <div className="folder-heading-actions">
+                {permissions.manage_project && <Link className="button button-secondary" href={`/app/projects/${projectId}/folders/${folderId}/edit`}>Edytuj folder</Link>}
+                <Link className="button button-quiet" href={`/app/projects/${projectId}`}>Mapa projektu</Link>
+              </div>
+            </div>
+            {error && <p className="form-error" role="alert">{error}</p>}
+            <div className="folder-tabs" role="tablist" aria-label="Zawartość folderu">
+              <span className="is-active" role="tab" aria-selected="true">Zadania</span>
+              <span className="is-disabled" aria-disabled="true">Komponenty</span>
+              <span className="is-disabled" aria-disabled="true">Pliki</span>
+              <span className="is-disabled" aria-disabled="true">Notatki</span>
+            </div>
+            <section className="task-panel">
+              <div className="section-heading"><div><h2>Zadania</h2><p>{folder.tasks_completed} ukończonych z {folder.tasks_total} aktywnych</p></div>
+                <label className="checkbox-line"><input checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} type="checkbox" />Pokaż zarchiwizowane</label>
+              </div>
+              {permissions.edit_content && !folder.is_archived && !project.is_archived && (
+                <form className="task-create-form" onSubmit={createTask}>
+                  <label htmlFor="task-title">Nowe zadanie</label>
+                  <input id="task-title" maxLength={240} onChange={(event) => setTitle(event.target.value)} placeholder="Nazwa zadania" required value={title} />
+                  <label htmlFor="task-description">Opis (opcjonalnie)</label>
+                  <textarea id="task-description" maxLength={8000} onChange={(event) => setDescription(event.target.value)} placeholder="Krótki opis" rows={2} value={description} />
+                  <button className="button button-primary" disabled={pending} type="submit">{pending ? "Dodawanie…" : "+ Dodaj zadanie"}</button>
+                </form>
+              )}
+              {tasks.length ? (
+                <ul className="task-list">
+                  {tasks.map((task) => (
+                    <li className={`task-row${task.is_completed ? " is-complete" : ""}${task.is_archived ? " is-archived" : ""}`} key={task.id}>
+                      <input
+                        aria-label={`${task.is_completed ? "Ponownie otwórz" : "Ukończ"} zadanie ${task.title}`}
+                        checked={task.is_completed}
+                        disabled={!permissions.edit_content || task.is_archived || folder.is_archived || project.is_archived}
+                        onChange={() => void toggleComplete(task)}
+                        type="checkbox"
+                      />
+                      {editingTaskId === task.id ? (
+                        <div className="task-edit-fields">
+                          <label className="visually-hidden" htmlFor={`task-title-${task.id}`}>Tytuł</label>
+                          <input id={`task-title-${task.id}`} maxLength={240} onChange={(event) => setEditingTitle(event.target.value)} value={editingTitle} />
+                          <label className="visually-hidden" htmlFor={`task-description-${task.id}`}>Opis</label>
+                          <textarea id={`task-description-${task.id}`} maxLength={8000} onChange={(event) => setEditingDescription(event.target.value)} rows={2} value={editingDescription} />
+                          <button className="button button-primary" disabled={pending} onClick={() => void saveTask(task.id)} type="button">Zapisz</button>
+                          <button className="button button-quiet" onClick={() => setEditingTaskId(null)} type="button">Anuluj</button>
+                        </div>
+                      ) : (
+                        <div className="task-copy"><strong>{task.title}</strong>{task.description && <p>{task.description}</p>}{task.is_archived && <small>Zarchiwizowane</small>}</div>
+                      )}
+                      {permissions.edit_content && !task.is_archived && !folder.is_archived && !project.is_archived && editingTaskId !== task.id && (
+                        <div className="task-actions">
+                          <button className="button button-quiet" onClick={() => { setEditingTaskId(task.id); setEditingTitle(task.title); setEditingDescription(task.description); }} type="button">Edytuj</button>
+                          <button className="button button-quiet" disabled={pending} onClick={() => void setTaskArchived(task, true)} type="button">Archiwizuj</button>
+                          <button className="button button-danger-quiet" disabled={pending} onClick={() => void deleteTask(task)} type="button">Usuń</button>
+                        </div>
+                      )}
+                      {permissions.edit_content && task.is_archived && !folder.is_archived && !project.is_archived && (
+                        <button className="button button-quiet" disabled={pending} onClick={() => void setTaskArchived(task, false)} type="button">Przywróć</button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="empty-card compact-empty"><h3>Brak zadań</h3><p>Dodaj pierwsze zadanie. Pusty folder ma postęp 0%.</p></div>
+              )}
+            </section>
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}

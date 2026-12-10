@@ -1,0 +1,326 @@
+"use client";
+
+import "@xyflow/react/dist/style.css";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Background,
+  Controls,
+  Handle,
+  MiniMap,
+  Position,
+  ReactFlow,
+  type Edge,
+  type Node,
+  type NodeProps,
+} from "@xyflow/react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { AppNav, type AppUser } from "@/app/app-nav";
+import { apiErrorMessage, apiRequest } from "@/lib/api";
+
+type Progress = { progress_percent: number; tasks_completed: number; tasks_total: number };
+type Folder = {
+  id: string;
+  project_id: string;
+  name: string;
+  description: string;
+  sort_order: number;
+  is_archived: boolean;
+} & Progress;
+type SavedPosition = { node_kind: "project" | "folder"; node_id: string; x: number; y: number };
+type Project = { id: string; name: string; description: string; is_archived: boolean };
+type Permissions = { manage_project: boolean; edit_content: boolean; manage_members: boolean };
+type Workspace = {
+  project: Project;
+  folders: Folder[];
+  progress: Progress;
+  map_positions: SavedPosition[];
+  permissions: Permissions;
+};
+type ProjectNodeData = {
+  kind: "project";
+  title: string;
+  progress: Progress;
+};
+type FolderNodeData = {
+  kind: "folder";
+  title: string;
+  description: string;
+  progress: Progress;
+};
+type FlowNode = Node<ProjectNodeData | FolderNodeData, "project" | "folder">;
+
+const nodeTypes = { project: ProjectNode, folder: FolderNode };
+
+function ProjectNode({ data }: NodeProps<FlowNode>) {
+  if (data.kind !== "project") return null;
+  return (
+    <article className="map-project-node">
+      <span className="map-node-kicker">Projekt</span>
+      <strong>{data.title}</strong>
+      <span className="map-node-progress">{data.progress.progress_percent}%</span>
+      <span className="map-node-tasks">{data.progress.tasks_completed}/{data.progress.tasks_total} zadań</span>
+      <span className="map-node-progress-track"><span style={{ width: `${data.progress.progress_percent}%` }} /></span>
+      <Handle id="source-top" type="source" position={Position.Top} />
+      <Handle id="source-right" type="source" position={Position.Right} />
+      <Handle id="source-bottom" type="source" position={Position.Bottom} />
+      <Handle id="source-left" type="source" position={Position.Left} />
+    </article>
+  );
+}
+
+function FolderNode({ data }: NodeProps<FlowNode>) {
+  if (data.kind !== "folder") return null;
+  const status = data.progress.tasks_total === 0
+    ? "Brak zadań"
+    : data.progress.progress_percent === 100
+      ? "Ukończony"
+      : data.progress.progress_percent === 0
+        ? "Nierozpoczęty"
+        : "W trakcie";
+  return (
+    <article className={`map-folder-node ${data.progress.progress_percent === 100 && data.progress.tasks_total ? "is-complete" : ""}`}>
+      <span className="map-node-kicker">Folder</span>
+      <strong>{data.title}</strong>
+      <span className="map-node-description">{data.description || "Bez opisu"}</span>
+      <span className="map-node-progress">{data.progress.progress_percent}% · {status}</span>
+      <span className="map-node-tasks">{data.progress.tasks_completed}/{data.progress.tasks_total} zadań</span>
+      <span className="map-node-progress-track"><span style={{ width: `${data.progress.progress_percent}%` }} /></span>
+      <Handle id="target-top" type="target" position={Position.Top} />
+      <Handle id="target-right" type="target" position={Position.Right} />
+      <Handle id="target-bottom" type="target" position={Position.Bottom} />
+      <Handle id="target-left" type="target" position={Position.Left} />
+    </article>
+  );
+}
+
+export default function ProjectMap({ projectId }: { projectId: string }) {
+  const router = useRouter();
+  const [user, setUser] = useState<AppUser | null>(null);
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const [me, result] = await Promise.all([
+        apiRequest<{ user: AppUser }>("/api/v1/auth/me/"),
+        apiRequest<Workspace>(`/api/v1/projects/${projectId}/`),
+      ]);
+      setUser(me.user);
+      setWorkspace(result);
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+      if (apiErrorMessage(requestError).toLowerCase().includes("zaloguj")) router.replace("/login");
+    }
+  }, [projectId, router]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+
+  const positions = useMemo(() => new Map(
+    (workspace?.map_positions ?? []).map((position) => [`${position.node_kind}:${position.node_id}`, position]),
+  ), [workspace]);
+
+  const nodes = useMemo<FlowNode[]>(() => {
+    if (!workspace) return [];
+    const projectPosition = positions.get(`project:${workspace.project.id}`);
+    const values: FlowNode[] = [{
+      id: workspace.project.id,
+      type: "project",
+      position: { x: projectPosition?.x ?? 0, y: projectPosition?.y ?? 0 },
+      data: { kind: "project", title: workspace.project.name, progress: workspace.progress },
+      draggable: workspace.permissions.edit_content,
+    }];
+    workspace.folders.forEach((folder, index) => {
+      const position = positions.get(`folder:${folder.id}`);
+      const angle = -Math.PI / 2 + Math.PI * (3 - Math.sqrt(5)) * index;
+      const radius = 360 * Math.sqrt(index + 1);
+      values.push({
+        id: folder.id,
+        type: "folder",
+        position: { x: position?.x ?? radius * Math.cos(angle), y: position?.y ?? radius * Math.sin(angle) },
+        data: {
+          kind: "folder",
+          title: folder.name,
+          description: folder.description,
+          progress: folder,
+        },
+        draggable: workspace.permissions.edit_content,
+      });
+    });
+    return values;
+  }, [positions, workspace]);
+
+  const edges = useMemo<Edge[]>(() => workspace
+    ? workspace.folders.map((folder) => {
+      const position = positions.get(`folder:${folder.id}`);
+      const x = position?.x ?? 0;
+      const y = position?.y ?? -1;
+      const horizontal = Math.abs(x) > Math.abs(y);
+      const sourceSide = horizontal ? (x >= 0 ? "right" : "left") : (y >= 0 ? "bottom" : "top");
+      const targetSide = sourceSide === "right" ? "left" : sourceSide === "left" ? "right" : sourceSide === "bottom" ? "top" : "bottom";
+      return {
+        id: `${workspace.project.id}-${folder.id}`,
+        source: workspace.project.id,
+        target: folder.id,
+        sourceHandle: `source-${sourceSide}`,
+        targetHandle: `target-${targetSide}`,
+        type: "smoothstep",
+        selectable: false,
+        deletable: false,
+        style: { stroke: "#a5b4a1", strokeWidth: 2 },
+      };
+    })
+    : [], [positions, workspace]);
+
+  const savePositions = useCallback(async (_event: unknown, _node: FlowNode, allNodes: FlowNode[]) => {
+    if (!workspace?.permissions.edit_content) return;
+    setPending(true);
+    setError("");
+    try {
+      await apiRequest(`/api/v1/projects/${projectId}/map-layout/`, {
+        method: "PUT",
+        body: JSON.stringify({
+          positions: allNodes.map((node) => ({
+            node_kind: node.type,
+            node_id: node.id,
+            x: node.position.x,
+            y: node.position.y,
+          })),
+        }),
+      });
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+      await load();
+    } finally {
+      setPending(false);
+    }
+  }, [load, projectId, workspace?.permissions.edit_content]);
+
+  async function moveFolder(folderId: string, delta: number) {
+    if (!workspace?.permissions.manage_project) return;
+    const index = workspace.folders.findIndex((folder) => folder.id === folderId);
+    const destination = index + delta;
+    if (index < 0 || destination < 0 || destination >= workspace.folders.length) return;
+    const ordered = [...workspace.folders];
+    [ordered[index], ordered[destination]] = [ordered[destination], ordered[index]];
+    setPending(true);
+    setError("");
+    try {
+      const result = await apiRequest<{ folders: Folder[] }>(
+        `/api/v1/projects/${projectId}/folders/reorder/`,
+        { method: "POST", body: JSON.stringify({ folder_ids: ordered.map((folder) => folder.id) }) },
+      );
+      setWorkspace((current) => current ? { ...current, folders: result.folders } : current);
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function openNode(_event: unknown, node: FlowNode) {
+    if (node.type === "folder") router.push(`/app/projects/${projectId}/folders/${node.id}`);
+  }
+
+  if (!user || !workspace) {
+    return (
+      <main className="app-loading" role={error ? undefined : "status"}>
+        {error ? <div className="load-error-state"><p role="alert">{error}</p><Link className="button button-secondary" href="/app/projects">Wróć do projektów</Link></div> : "Ładowanie mapy projektu…"}
+      </main>
+    );
+  }
+
+  return (
+    <div className="app-page">
+      <AppNav user={user} />
+      <main className="content-wrap project-workspace-wrap">
+        <nav aria-label="Okruszki nawigacyjne" className="breadcrumbs">
+          <Link href="/app/projects">Projekty</Link><span aria-hidden="true">/</span><span>{workspace.project.name}</span>
+        </nav>
+        <div className="page-heading project-map-heading">
+          <div>
+            <p className="eyebrow">Mapa projektu</p>
+            <h1>{workspace.project.name}</h1>
+            {workspace.project.description && <p className="intro">{workspace.project.description}</p>}
+            <p className="project-summary-line">
+              {workspace.progress.progress_percent}% · {workspace.progress.tasks_completed}/{workspace.progress.tasks_total} ukończonych zadań
+            </p>
+          </div>
+          <div className="project-map-actions">
+            {workspace.permissions.manage_members && <Link className="button button-secondary" href={`/app/projects/${projectId}/members`}>Dostęp do projektu</Link>}
+            {workspace.permissions.manage_project && <Link className="button button-secondary" href={`/app/projects/${projectId}/edit`}>Edytuj projekt</Link>}
+            {workspace.permissions.manage_project && <Link className="button button-primary" href={`/app/projects/${projectId}/folders/new`}>+ Dodaj folder</Link>}
+          </div>
+        </div>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        {pending && <p className="map-save-status" role="status">Zapisywanie układu mapy…</p>}
+        <section aria-label="Mapa i foldery projektu" className="project-map-canvas">
+          <ReactFlow<FlowNode>
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            nodeOrigin={[0.5, 0.5]}
+            fitView
+            fitViewOptions={{ padding: 0.2, maxZoom: 1.15 }}
+            nodesConnectable={false}
+            edgesReconnectable={false}
+            deleteKeyCode={null}
+            nodesDraggable={workspace.permissions.edit_content}
+            onNodeClick={openNode}
+            onNodeDragStop={savePositions}
+            minZoom={0.15}
+            maxZoom={2}
+            aria-label={`Mapa projektu ${workspace.project.name}`}
+          >
+            <Background color="#dfe7dd" gap={24} size={1} />
+            <Controls position="bottom-right" showInteractive={false} />
+            <MiniMap
+              position="bottom-left"
+              pannable
+              zoomable
+              nodeColor={(node) => node.type === "project" ? "#245f49" : "#d8e6d5"}
+            />
+          </ReactFlow>
+          {workspace.folders.length === 0 && (
+            <div className="map-empty-hint">
+              <span>Mapa projektu</span>
+              <p>Dodaj pierwszy folder, aby rozwinąć mapę.</p>
+            </div>
+          )}
+        </section>
+        <section className="project-folder-strip" aria-label="Foldery projektu">
+          <div className="section-heading"><h2>Foldery</h2><span>{workspace.folders.length}</span></div>
+          {workspace.folders.length ? (
+            <div className="folder-card-grid">
+              {workspace.folders.map((folder, index) => (
+                <article className="folder-summary-card" key={folder.id}>
+                  <Link href={`/app/projects/${projectId}/folders/${folder.id}`}>
+                    <span className="folder-summary-mark" aria-hidden="true">▤</span>
+                    <strong>{folder.name}</strong>
+                    <span>{folder.progress_percent}% · {folder.tasks_completed}/{folder.tasks_total} zadań</span>
+                    <span className="project-progress-track"><span style={{ width: `${folder.progress_percent}%` }} /></span>
+                  </Link>
+                  {workspace.permissions.manage_project && (
+                    <div className="folder-order-actions" aria-label={`Kolejność folderu ${folder.name}`}>
+                      <button aria-label={`Przenieś folder ${folder.name} wyżej`} className="button button-quiet" disabled={pending || index === 0} onClick={() => void moveFolder(folder.id, -1)} type="button">↑</button>
+                      <button aria-label={`Przenieś folder ${folder.name} niżej`} className="button button-quiet" disabled={pending || index === workspace.folders.length - 1} onClick={() => void moveFolder(folder.id, 1)} type="button">↓</button>
+                      <Link className="button button-quiet" href={`/app/projects/${projectId}/folders/${folder.id}/edit`}>Edytuj</Link>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="empty-card compact-empty"><p>Ten projekt nie ma jeszcze folderów.</p></div>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}

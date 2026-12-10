@@ -37,6 +37,8 @@ Exact route nesting follows the authorization boundary and OpenAPI review; avoid
 
 The server derives the organization from the verified request context; it validates all folders and saves the project/folders together. Map positions are persisted through a project-scoped layout endpoint, not browser storage.
 
+Stage 3 project workspace endpoints are rooted at `/api/v1/projects/`. `GET` lists active company projects; `?include_archived=true` includes archived records. `POST` creates a project and optional initial folders atomically. Project detail returns active folders, derived task progress, shared map positions and caller capabilities. Project archive, folder archive, task completion and task archive use explicit action endpoints. Folder task lists are rooted at `/api/v1/projects/folders/{folder_id}/tasks/`; task writes are scoped through the folder's verified project and organization. Map layout `PUT` accepts node coordinates only; arbitrary edges and tenant/project IDs are not client writable. Project members can be assigned only by company owners/admins and only within the selected organization.
+
 ## Validation and errors
 
 Use a stable error envelope with a machine-readable code, safe message and optional field errors:
