@@ -49,6 +49,7 @@ type Workspace = {
 type ProjectNodeData = {
   kind: "project";
   title: string;
+  description: string;
   progress: Progress;
 };
 type FolderNodeData = {
@@ -80,6 +81,7 @@ const ProjectNode = memo(function ProjectNode({ data }: NodeProps<FlowNode>) {
     <article className="map-project-node">
       <span className="map-node-kicker">Projekt</span>
       <strong>{data.title}</strong>
+      <MapDescription description={data.description} />
       <span className="map-node-progress">{data.progress.progress_percent}%</span>
       <span className="map-node-tasks">{data.progress.tasks_completed}/{data.progress.tasks_total} zadań</span>
       <span className="map-node-progress-track"><span style={{ width: `${data.progress.progress_percent}%` }} /></span>
@@ -104,7 +106,7 @@ const FolderNode = memo(function FolderNode({ data, selected }: NodeProps<FlowNo
     <article className={`map-folder-node ${data.progress.progress_percent === 100 && data.progress.tasks_total ? "is-complete" : ""}${selected ? " is-selected" : ""}`} style={{ "--folder-accent": data.color } as CSSProperties}>
       <span className="map-node-kicker">Folder</span>
       <strong>{data.title}</strong>
-      <span className="map-node-description">{data.description || "Bez opisu"}</span>
+      <MapDescription description={data.description} />
       <span className="map-node-progress">{data.progress.progress_percent}% · {status}</span>
       <span className="map-node-tasks">{data.progress.tasks_completed}/{data.progress.tasks_total} zadań</span>
       <span className="map-node-progress-track"><span style={{ width: `${data.progress.progress_percent}%` }} /></span>
@@ -124,6 +126,14 @@ const FolderNode = memo(function FolderNode({ data, selected }: NodeProps<FlowNo
 });
 
 const nodeTypes = { project: ProjectNode, folder: FolderNode };
+
+function MapDescription({ description }: { description: string }) {
+  if (!description.trim()) return null;
+  return <details className="map-description-disclosure" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
+    <summary>Opis</summary>
+    <div>{description}</div>
+  </details>;
+}
 
 const ProjectMapCanvas = memo(function ProjectMapCanvas({
   workspace,
@@ -154,7 +164,7 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
       id: workspace.project.id,
       type: "project",
       position: { x: projectPosition?.x ?? 0, y: projectPosition?.y ?? 0 },
-      data: { kind: "project", title: workspace.project.name, progress: workspace.progress },
+      data: { kind: "project", title: workspace.project.name, description: workspace.project.description, progress: workspace.progress },
       draggable: workspace.permissions.edit_content,
     }];
     workspace.folders.forEach((folder, index) => {
@@ -417,7 +427,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
           <div>
             <p className="eyebrow">Mapa projektu</p>
             <h1>{workspace.project.name}</h1>
-            {workspace.project.description && <p className="intro">{workspace.project.description}</p>}
+            {workspace.project.description ? <details className="workspace-description"><summary>Opis projektu</summary><p>{workspace.project.description}</p></details> : null}
             <p className="project-summary-line">
               {workspace.progress.progress_percent}% · {workspace.progress.tasks_completed}/{workspace.progress.tasks_total} ukończonych zadań
             </p>
