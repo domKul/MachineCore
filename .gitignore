@@ -11,6 +11,7 @@
 /backend/celerybeat-schedule*
 /frontend/.next/
 /frontend/node_modules/
+/frontend/.pnpm-store/
 /backend/.venv/
 /.venv/
 /.pnpm-store/

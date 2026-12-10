@@ -173,7 +173,10 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
         type: "smoothstep",
         selectable: false,
         deletable: false,
-        style: { stroke: "#a5b4a1", strokeWidth: 2 },
+        style: {
+          stroke: folder.progress_percent === 100 && folder.tasks_total > 0 ? "#438e74" : "#547bb8",
+          strokeWidth: 2,
+        },
       };
     })
     : [], [positions, workspace]);
@@ -278,13 +281,19 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
             maxZoom={2}
             aria-label={`Mapa projektu ${workspace.project.name}`}
           >
-            <Background color="#dfe7dd" gap={24} size={1} />
+            <Background color="#2c394b" gap={24} size={1} />
             <Controls position="bottom-right" showInteractive={false} />
             <MiniMap
               position="bottom-left"
               pannable
               zoomable
-              nodeColor={(node) => node.type === "project" ? "#245f49" : "#d8e6d5"}
+              nodeColor={(node) => {
+                if (node.type === "project") return "#7ea8ff";
+                const data = node.data as FolderNodeData;
+                return data.progress.progress_percent === 100 && data.progress.tasks_total > 0
+                  ? "#59c99e"
+                  : "#638ad0";
+              }}
             />
           </ReactFlow>
           {workspace.folders.length === 0 && (
