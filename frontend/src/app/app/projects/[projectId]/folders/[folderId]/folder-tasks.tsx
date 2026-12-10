@@ -18,7 +18,6 @@ type Task = { id: string; title: string; description: string; is_completed: bool
 type TaskFile = { id: string; original_name: string; description: string; detected_content_type: string; attachments: { task_id: string; task_title: string }[] };
 type ProjectDetails = {
   project: { id: string; name: string; is_archived: boolean };
-  folders: Folder[];
   permissions: { manage_project: boolean; edit_content: boolean };
 };
 type TaskResponse = { tasks: Task[] };
@@ -29,7 +28,6 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
   const [project, setProject] = useState<ProjectDetails["project"] | null>(null);
   const [permissions, setPermissions] = useState<ProjectDetails["permissions"] | null>(null);
   const [folder, setFolder] = useState<Folder | null>(null);
-  const [folders, setFolders] = useState<Folder[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [files, setFiles] = useState<TaskFile[]>([]);
   const [showArchived, setShowArchived] = useState(false);
@@ -65,7 +63,6 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
       setUser(me.user);
       setProject(projectDetails.project);
       setPermissions(projectDetails.permissions);
-      setFolders(projectDetails.folders);
       setFolder(folderDetails.folder);
       setTasks(taskResult.tasks);
       setFiles(fileResult.files);
@@ -217,23 +214,11 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
           <Link href={`/app/projects/${projectId}`}>{project.name}</Link><span aria-hidden="true">/</span><span>{folder.name}</span>
         </nav>
         <div className="folder-workspace-layout">
-          <aside className="folder-rail" aria-label="Foldery projektu">
-            <Link className="folder-rail-project" href={`/app/projects/${projectId}`}>← Mapa projektu</Link>
-            <h2>Foldery</h2>
-            <nav>
-              {folders.map((item) => (
-                <Link className={item.id === folderId ? "is-current" : ""} href={`/app/projects/${projectId}/folders/${item.id}`} key={item.id} style={{ "--folder-accent": item.color } as CSSProperties}>
-                  <span>{item.name}</span><small>{item.progress_percent}%</small>
-                </Link>
-              ))}
-            </nav>
-          </aside>
           <section className="folder-task-content" style={{ "--folder-accent": folder.color } as CSSProperties}>
             <div className="page-heading folder-heading">
               <div><p className="eyebrow">Folder · {folder.progress_percent}% postępu</p><h1>{folder.name}</h1><p className="intro">{folder.description || "Brak opisu folderu."}</p></div>
               <div className="folder-heading-actions">
                 {permissions.manage_project && <button className="button button-secondary" onClick={openFolderEditor} type="button">Edytuj folder</button>}
-                <Link className="button button-quiet" href={`/app/projects/${projectId}`}>Mapa projektu</Link>
               </div>
             </div>
             {error && <p className="form-error" role="alert">{error}</p>}

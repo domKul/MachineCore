@@ -189,7 +189,7 @@ textarea:focus-visible { outline: 3px solid #65bbb5; outline-offset: 2px; }
 .folder-order-actions { display: flex; gap: 4px; margin-top: 10px; padding-top: 9px; border-top: 1px solid #edf1ef; }
 .folder-order-actions .button { min-height: 30px; padding: 4px 9px; font-size: 11px; }
 .folder-order-actions .button:last-child { margin-left: auto; }
-.folder-workspace-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+.folder-workspace-layout { display: block; min-width: 0; }
 .folder-rail { position: sticky; top: 100px; padding: 16px 13px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .folder-rail-project { display: inline-block; margin-bottom: 20px; font-size: 12px; text-decoration: none; }
 .folder-rail h2 { margin-bottom: 12px; font-size: 13px; }
@@ -215,23 +215,23 @@ textarea:focus-visible { outline: 3px solid #65bbb5; outline-offset: 2px; }
 .task-create-form > .button { justify-self: start; grid-column: 1 / -1; }
 .task-list, .member-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .task-grid-scroll { width: 100%; margin-top: 15px; overflow-x: auto; border: 1px solid #354152; border-radius: 9px; }
-.task-grid { width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 0; table-layout: auto; }
+.task-grid { width: 100%; min-width: 640px; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
 .task-grid th { position: sticky; top: 0; padding: 10px 12px; border-bottom: 1px solid #3a4657; background: #1b2430; color: #aab8ca; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
 .task-grid td { padding: 10px 12px; border-bottom: 1px solid #2b3543; color: #d9e0ea; font-size: 12px; vertical-align: middle; }
 .task-grid tbody tr:last-child td { border-bottom: 0; }
 .task-grid tbody tr:hover { background: #1b2532; }
 .task-grid tbody tr.is-complete { background: rgb(41 90 72 / 12%); }
 .task-grid tbody tr.is-archived { opacity: .7; }
-.task-grid-check { width: 78px; text-align: center !important; }
+.task-grid-check { width: 62px; text-align: center !important; }
 .task-grid-check input { width: 16px; min-height: 16px; accent-color: #55c99e; }
-.task-grid-title { min-width: 220px; }
+.task-grid-title { width: 36%; }
 .task-grid-title strong { color: #e7edf5; font-size: 12px; }
-.task-grid-title p { margin: 4px 0 0; color: #9eacbd; font-size: 11px; line-height: 1.4; white-space: pre-wrap; }
+.task-grid-title p { max-width: 100%; margin: 5px 0 0; color: #b6c2d2; font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .task-grid-title small { display: block; margin-top: 4px; color: #e3b46d; }
-.task-grid-files { min-width: 190px; }
+.task-grid-files { width: 30%; overflow-wrap: anywhere; }
 .task-grid-files .task-file-link { margin: 0 0 5px; }
-.task-grid-actions { min-width: 205px; white-space: nowrap; }
-.task-grid-actions .button { min-height: 29px; margin: 2px; padding: 4px 7px; font-size: 10px; }
+.task-grid-actions { width: 25%; white-space: normal; }
+.task-grid-actions .button { min-height: 29px; margin: 2px; padding: 5px 8px; font-size: 11px; }
 .task-row { display: flex; align-items: flex-start; gap: 13px; padding: 14px 0; border-bottom: 1px solid #edf1f3; }
 .task-row:last-child { border-bottom: 0; }
 .task-row > input { width: 18px; min-height: 18px; flex: 0 0 18px; margin: 2px 0 0; accent-color: #27835e; }

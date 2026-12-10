@@ -244,21 +244,19 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
     >
       <Background color="#2c394b" gap={24} size={1} />
       <Controls position="bottom-right" showInteractive={false} />
-      <Panel position={miniMapOpen ? "top-left" : "bottom-left"} className="map-minimap-panel">
-        {miniMapOpen ? <>
-          <button className="map-minimap-toggle" aria-label="Ukryj podgląd mapy" onClick={() => setMiniMapOpen(false)} type="button">Ukryj podgląd <span aria-hidden="true">⌄</span></button>
-          <MiniMap
-            position="bottom-left"
-            pannable
-            zoomable
-            style={{ width: 180, height: 120, margin: "0 0 42px 10px", borderRadius: 9 }}
-            nodeColor={(node) => {
-              if (node.type === "project") return "#7ea8ff";
-              const data = node.data as FolderNodeData;
-              return data.color;
-            }}
-          />
-        </> : <button className="map-minimap-toggle" aria-label="Pokaż podgląd mapy" onClick={() => setMiniMapOpen(true)} type="button">Podgląd mapy <span aria-hidden="true">⌃</span></button>}
+      {miniMapOpen && <MiniMap
+        position="top-left"
+        pannable
+        zoomable
+        style={{ width: 180, height: 120, top: 46, left: 10, borderRadius: 9 }}
+        nodeColor={(node) => {
+          if (node.type === "project") return "#7ea8ff";
+          const data = node.data as FolderNodeData;
+          return data.color;
+        }}
+      />}
+      <Panel position="bottom-left" className="map-minimap-panel">
+        <button className="map-minimap-toggle" aria-label={miniMapOpen ? "Ukryj podgląd mapy" : "Pokaż podgląd mapy"} onClick={() => setMiniMapOpen((open) => !open)} type="button">{miniMapOpen ? "Ukryj podgląd" : "Podgląd mapy"} <span aria-hidden="true">{miniMapOpen ? "⌄" : "⌃"}</span></button>
       </Panel>
     </ReactFlow>
   );

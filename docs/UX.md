@@ -55,7 +55,7 @@ Folder editing, ordering and archiving are available from the project. Folders c
 
 ## Folder view
 
-Breadcrumb: `Firma / Projekt / Folder`. Tabs are identical in all folders: **Zadania | Komponenty | Pliki | Notatki**.
+Breadcrumb: `Firma / Projekt / Folder`. Use the persistent sidebar tree for folder navigation instead of duplicating a second folder rail inside the page. Tabs are identical in all folders: **Zadania | Komponenty | Pliki | Notatki**.
 
 - **Zadania:** display tasks in a compact spreadsheet-style table with columns for completion, task name and description, attachments, and row actions. Support complete/reopen, edit, archive and delete with confirmation; upload or attach files directly from each task row. Progress counts tasks only.
 - **Komponenty:** organization catalog selection/create, quantity, unit, folder price, value, product link and price history. Show currency/tax basis and missing prices clearly. `Zaktualizuj ceny AI` explicitly starts a reviewable job for this folder; no background update on link entry.
