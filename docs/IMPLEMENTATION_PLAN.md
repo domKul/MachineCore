@@ -40,6 +40,8 @@ Private persistent file storage, metadata, authorized upload/download/preview, f
 
 **Acceptance:** supported formats preview safely; other formats download as attachments; file access is tenant-scoped; storage survives container rebuild; quotas, failure cleanup and backup behavior are documented.
 
+**Delivery:** completed on `codex/stage-4-files-notes-links`. The `files_notes` context provides private volume-backed uploads, metadata, scoped previews/downloads, same-company moves, same-folder task attachments, plain-text notes and HTTP/HTTPS links. Local limits are configurable test defaults; deletion is soft until production retention is approved. Backend tests verify tenant/role scope, metadata failure cleanup and volume persistence across recreated containers. Ruff, 20 backend tests, Django/migration checks, frontend lint/typecheck, Compose validation and frontend/backend Docker builds passed. Production storage, retention, malware scanning and backups remain gated for the final operational stage.
+
 ## Stage 5 — Component catalog and costs
 
 Organization-private reusable components, folder component rows, project-specific prices, Decimal calculations and price history.

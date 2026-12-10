@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "users",
     "organizations",
     "projects",
+    "files_notes",
 ]
 
 MIDDLEWARE = [
@@ -121,6 +122,11 @@ EMAIL_TIMEOUT = int(os.getenv("DJANGO_EMAIL_TIMEOUT", "10"))
 FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://localhost:3000")
 ORGANIZATION_INVITATION_TTL_DAYS = int(os.getenv("ORGANIZATION_INVITATION_TTL_DAYS", "7"))
 EMAIL_VERIFICATION_TTL_HOURS = int(os.getenv("EMAIL_VERIFICATION_TTL_HOURS", "24"))
+FILE_STORAGE_ROOT = Path(os.getenv("FILE_STORAGE_ROOT", "/var/lib/machinecore/files"))
+FILE_MAX_UPLOAD_BYTES = int(os.getenv("FILE_MAX_UPLOAD_BYTES", str(100 * 1024 * 1024)))
+ORGANIZATION_FILE_QUOTA_BYTES = int(
+    os.getenv("ORGANIZATION_FILE_QUOTA_BYTES", str(10 * 1024 * 1024 * 1024))
+)
 
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = not DEBUG

@@ -30,6 +30,7 @@ services:
       POSTGRES_HOST: db
     volumes:
       - ./backend:/app
+      - file_data:/var/lib/machinecore/files
     ports:
       - "127.0.0.1:${MACHINECORE_BACKEND_PORT:-8001}:8000"
     depends_on:
@@ -68,6 +69,7 @@ services:
 volumes:
   postgres_data:
   frontend_node_modules:
+  file_data:
 
 networks:
   internal:

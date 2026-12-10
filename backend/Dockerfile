@@ -12,6 +12,8 @@ RUN python -m pip install --no-cache-dir -r requirements.txt
 COPY . .
 RUN addgroup --system --gid 10001 machinecore \
     && adduser --system --uid 10001 --ingroup machinecore machinecore \
+    && mkdir -p /var/lib/machinecore/files \
+    && chown -R machinecore:machinecore /var/lib/machinecore \
     && chown -R machinecore:machinecore /app
 
 USER 10001:10001

@@ -62,6 +62,46 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   return data;
 }
 
+export function apiUpload<T>(
+  path: string,
+  formData: FormData,
+  onProgress: (percentage: number) => void,
+): Promise<T> {
+  return ensureCsrfCookie().then(
+    (token) =>
+      new Promise<T>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", path);
+    request.withCredentials = true;
+    request.setRequestHeader("Accept", "application/json");
+    if (token) request.setRequestHeader("X-CSRFToken", token);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
+    };
+    request.onerror = () => reject(new RequestError("Nie udało się przesłać pliku."));
+    request.onload = () => {
+      let data: (T & ApiError) | undefined;
+      try {
+        data = JSON.parse(request.responseText) as T & ApiError;
+      } catch {
+        data = undefined;
+      }
+      if (request.status >= 200 && request.status < 300 && data) resolve(data);
+      else {
+        reject(
+          new RequestError(
+            data?.error?.message ?? data?.message ?? "Nie udało się przesłać pliku.",
+            data?.error?.code,
+            data?.error?.fields,
+          ),
+        );
+      }
+    };
+    request.send(formData);
+      }),
+  );
+}
+
 export function apiErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Wystąpił nieoczekiwany błąd.";
 }

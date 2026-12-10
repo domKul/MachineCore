@@ -39,6 +39,8 @@ The server derives the organization from the verified request context; it valida
 
 Stage 3 project workspace endpoints are rooted at `/api/v1/projects/`. `GET` lists active company projects; `?include_archived=true` includes archived records. `POST` creates a project and optional initial folders atomically. Project detail returns active folders, derived task progress, shared map positions and caller capabilities. Project archive, folder archive, task completion and task archive use explicit action endpoints. Folder task lists are rooted at `/api/v1/projects/folders/{folder_id}/tasks/`; task writes are scoped through the folder's verified project and organization. Map layout `PUT` accepts node coordinates only; arbitrary edges and tenant/project IDs are not client writable. Project members can be assigned only by company owners/admins and only within the selected organization.
 
+Stage 4 file/note/link endpoints are rooted at `/api/v1/folders/{folder_id}/files|notes|links/` and `/api/v1/files|notes|links/{id}/`. Upload uses multipart form data; download and preview stream only after session and folder authorization. File preview is limited to PNG, JPEG, WebP, PDF and UTF-8 plain text/CSV; other content is forced to attachment with an octet-stream type. `POST /api/v1/files/{file_id}/move/` changes folder only within the same company and requires write access at both ends. File task attachments are valid only when the task and file share the same folder. Link URLs accept HTTP/HTTPS and are never fetched by the application. Note bodies are plain text.
+
 ## Validation and errors
 
 Use a stable error envelope with a machine-readable code, safe message and optional field errors:

@@ -66,10 +66,10 @@ erDiagram
 
 ### Files, notes and links
 
-- **FileAsset**: organization, project, folder, server-generated opaque storage key, original filename, declared/detected MIME/extension, size, checksum, uploader, timestamp and lifecycle state.
-- **FileAttachment**: organization, file asset and task. Enforce that file, task, folder and project belong to the same organization and the attachment folder matches the task folder unless an explicitly approved workflow allows otherwise.
-- **Note**: organization, project, folder, title, plain/rich text payload, author and timestamps. Render safely; never treat content as executable markup.
-- **Link**: organization, project, folder, title/description and validated URL. A link is data and does not trigger a server-side fetch.
+- **FileAsset**: organization, project, folder, server-generated opaque storage key, original filename, description, declared/detected MIME, size, SHA-256, uploader, timestamps and lifecycle state. Active listing indexes use organization/folder/state.
+- **FileAttachment**: organization, file asset and task. The use case enforces that file, task, folder and project belong to the same organization and that the attachment folder matches the task folder.
+- **Note**: organization, project, folder, title, plain-text content, author and timestamps. Render as escaped text; never as executable markup.
+- **Link**: organization, project, folder, title/description and HTTP/HTTPS URL. A link is data and does not trigger a server-side fetch.
 
 ## Relational safeguards
 

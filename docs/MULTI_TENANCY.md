@@ -19,6 +19,7 @@ Organization switching is an explicit backend-validated operation. Client-suppli
 - **Application:** use cases require an authorization context for tenant writes; referenced records must match the same organization/project/folder.
 - **API:** permission classes enforce authentication, organization membership, role, project access and object access. Pick a consistent 404/403 policy to limit enumeration.
 - **Files and exports:** opaque storage keys do not grant access. Load metadata in tenant scope and authorize before streaming or export.
+- **Files, notes and links:** authorize via the owning folder's organization/project on every list, write, move, attachment, preview and download. A generated storage key is never an authorization token; cross-company moves and cross-folder task attachments are rejected.
 - **AI jobs:** persist organization, project, folder, requester and item IDs. Worker reloads rows and revalidates current access/state; it never trusts raw UUIDs alone or reuses a browser session.
 - **Audit:** record role changes, invitations, access denials and high-risk changes without leaking secret values or page content.
 

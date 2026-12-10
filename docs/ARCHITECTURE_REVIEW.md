@@ -56,7 +56,7 @@ Every active company member can view the company's projects. Project managers an
 Project membership may narrow organization role access but never grant stronger capabilities. Project-member invitations and assignments are managed by company owners/admins.
 
 1. **RLS:** keep disabled initially and require application checks; decide later only after dedicated PostgreSQL transaction/connection tests.
-2. **File operations:** approve a private VPS volume as initial target; choose maximum file size, per-organization quota, retention/deletion window, preview allowlist and whether antivirus scanning is mandatory before upload activation.
+2. **File operations:** Stage 4 local testing uses a private Docker volume and configurable provisional limits; decide production volume/VPS, size and company quotas, retention/deletion window, final preview allowlist and antivirus scanning before accepting customer files.
 3. **AI integration:** approve OpenAI as preferred configurable provider or name another; choose maximum items/job, page bytes, timeout, retries and spend budget before Stage 6. Confirm manual approval for every accepted price (spec default).
 4. **SMTP:** provider/domain and confirmation/reset email sender are not known.
 5. **Backup/operations:** choose offsite provider, retention, key custodian, RPO/RTO and restore-drill owner before production.

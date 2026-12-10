@@ -81,6 +81,8 @@ flowchart TD
 
 The diagram describes dependency direction, not a requirement to create a repository class for every model. A context owns its models and migrations. Cross-context calls use a small application interface, a stable identifier, or a read projection; one context does not import another context's private ORM models. Views translate HTTP into a use-case call. Serializers validate and shape input/output; neither contains business workflows. Django model methods remain suitable for local invariants that do not coordinate a workflow.
 
+Stage 4 adds the `files_notes` context. It owns file metadata, private-volume operations, task attachments, plain-text notes and links. Its application services call published organization audit/tenant-lock and project folder-access contracts rather than importing organization/project ORM models. Filesystem bytes and PostgreSQL metadata cannot share an ACID transaction; upload cleanup and later orphan reconciliation are documented in `FILES_NOTES.md`.
+
 ## Key decisions and alternatives
 
 1. **Modular monolith and pragmatic DDD.** One web backend and one database keep operations and tenant transactions understandable. Microservices are deferred because independent deployment and scaling needs are not established.
