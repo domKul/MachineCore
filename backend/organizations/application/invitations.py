@@ -53,11 +53,11 @@ def create_invitation(
     ).first()
     initial_platform_owner_invitation = (
         actor.is_active
-        and actor.is_staff
+        and actor.is_platform_admin
         and role == OrganizationMembership.Role.OWNER
         and not OrganizationMembership.objects.filter(organization=organization).exists()
     )
-    if actor_membership is None and not initial_platform_owner_invitation:
+    if actor_membership is None and not actor.is_platform_admin:
         raise PermissionDenied("Brak dostępu do tej firmy.")
 
     normalized_email = UserModel.objects.normalize_email(email)
@@ -68,7 +68,8 @@ def create_invitation(
             OrganizationContext(organization=organization, membership=actor_membership)
         )
     if (
-        role == OrganizationMembership.Role.OWNER
+        not actor.is_platform_admin
+        and role == OrganizationMembership.Role.OWNER
         and not initial_platform_owner_invitation
         and actor_membership.role != OrganizationMembership.Role.OWNER
     ):
@@ -277,11 +278,12 @@ def revoke_invitation(*, organization: Organization, actor: User, invitation_id)
     actor_membership = OrganizationMembership.objects.filter(
         organization=organization, user=actor, is_active=True
     ).first()
-    if actor_membership is None:
+    if actor_membership is None and not actor.is_platform_admin:
         raise PermissionDenied("Brak dostępu do tej firmy.")
-    require_company_admin(
-        OrganizationContext(organization=organization, membership=actor_membership)
-    )
+    if actor_membership is not None:
+        require_company_admin(
+            OrganizationContext(organization=organization, membership=actor_membership)
+        )
     try:
         invitation = OrganizationInvitation.objects.select_for_update().get(
             id=invitation_id, organization=organization
@@ -317,11 +319,12 @@ def resend_invitation(*, organization: Organization, actor: User, invitation_id)
     actor_membership = OrganizationMembership.objects.filter(
         organization=organization, user=actor, is_active=True
     ).first()
-    if actor_membership is None:
+    if actor_membership is None and not actor.is_platform_admin:
         raise PermissionDenied("Brak dostępu do tej firmy.")
-    require_company_admin(
-        OrganizationContext(organization=organization, membership=actor_membership)
-    )
+    if actor_membership is not None:
+        require_company_admin(
+            OrganizationContext(organization=organization, membership=actor_membership)
+        )
     try:
         invitation = OrganizationInvitation.objects.select_for_update().get(
             id=invitation_id, organization=organization

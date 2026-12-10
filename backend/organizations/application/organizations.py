@@ -1,6 +1,6 @@
 import uuid
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils.text import slugify
 
@@ -12,22 +12,23 @@ from users.models import User
 
 @transaction.atomic
 def create_organization_for_platform_admin(
-    *, actor: User, name: str, owner_email: str
+    *, actor: User, name: str, owner_email: str = ""
 ) -> Organization:
-    if not actor.is_active or not actor.is_staff:
-        raise ValidationError("Brak uprawnień do utworzenia firmy.")
+    if not actor.is_platform_admin:
+        raise PermissionDenied("Brak uprawnień do utworzenia firmy.")
     normalized_name = name.strip()
     if not normalized_name:
         raise ValidationError({"name": "Podaj nazwę firmy."})
     base_slug = slugify(normalized_name)[:180] or "firma"
     slug = f"{base_slug}-{uuid.uuid4().hex[:8]}"
     organization = Organization.objects.create(name=normalized_name, slug=slug)
-    create_invitation(
-        organization=organization,
-        actor=actor,
-        email=owner_email,
-        role="owner",
-    )
+    if owner_email.strip():
+        create_invitation(
+            organization=organization,
+            actor=actor,
+            email=owner_email,
+            role="owner",
+        )
     record_event(
         organization=organization,
         actor=actor,

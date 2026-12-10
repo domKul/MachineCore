@@ -10,6 +10,7 @@ from rest_framework.test import APIClient
 from organizations.application.invitations import accept_invitation, create_invitation, verify_email
 from organizations.application.memberships import update_membership
 from organizations.application.organizations import create_organization_for_platform_admin
+from organizations.application.user_provisioning import create_company_user
 from organizations.models import Organization, OrganizationInvitation, OrganizationMembership
 from users.models import User
 
@@ -185,3 +186,52 @@ def test_user_cannot_switch_to_company_without_membership(owner_and_organization
 
     assert response.status_code == 403
     assert client.session["active_organization_id"] == str(organization.id)
+
+
+@pytest.mark.django_db
+def test_platform_admin_can_switch_to_any_company_and_create_user(owner_and_organization):
+    platform_admin = User.objects.create_superuser(
+        email="platform@example.com", password="a-strong-password"
+    )
+    _owner, organization, _membership = owner_and_organization
+    client = APIClient()
+    client.force_authenticate(platform_admin)
+
+    organizations = client.get("/api/v1/organizations/")
+    assert organizations.status_code == 200
+    assert str(organization.id) in [item["id"] for item in organizations.data["organizations"]]
+
+    switched = client.post(
+        "/api/v1/organizations/switch/",
+        {"organization_id": str(organization.id)},
+        format="json",
+    )
+    assert switched.status_code == 200
+    active = client.get("/api/v1/organizations/active/")
+    assert active.status_code == 200
+    assert active.data["role"] == OrganizationMembership.Role.ADMIN
+
+    created = client.post(
+        "/api/v1/organizations/active/members/",
+        {"email": "new@example.com", "password": "long-safe-temp-password", "role": "editor"},
+        format="json",
+    )
+    assert created.status_code == 201
+    user = User.objects.get(email="new@example.com")
+    assert user.check_password("long-safe-temp-password")
+    assert user.must_change_password is True
+    assert user.email_verified_at is not None
+    assert created.data["role"] == OrganizationMembership.Role.EDITOR
+
+
+@pytest.mark.django_db
+def test_company_user_provisioning_rejects_non_platform_actor(owner_and_organization):
+    owner, organization, _membership = owner_and_organization
+    with pytest.raises(PermissionDenied):
+        create_company_user(
+            organization=organization,
+            actor=owner,
+            email="new@example.com",
+            password="long-safe-temp-password",
+            role=OrganizationMembership.Role.EDITOR,
+        )

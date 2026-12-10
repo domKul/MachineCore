@@ -26,6 +26,8 @@ Email/password login, email confirmation, reset/change password, invitations, or
 
 **Delivery:** completed on `codex/stage-2-accounts-organizations`. Django session/CSRF authentication, verified email and password flows, organization switching, roles, membership management and invitation lifecycle are implemented. Platform administrators provision a company by inviting its owner and receive no company membership by default. Backend tests cover invitation hashing/single-use, email verification, owner-role protections, platform provisioning isolation and cross-tenant access.
 
+**Deployment administration follow-up:** ADR 0009 updates the platform administrator to explicit cross-organization administration without synthetic memberships. A bootstrap command creates the first platform administrator; admin-created company users receive a temporary password and are API-limited until they change it.
+
 ## Stage 3 — Projects, folders, tasks and map
 
 Create projects with any number of user-named folders, folder task lists, project navigation and React Flow map. Calculate progress from active tasks and persist shared map positions in PostgreSQL.

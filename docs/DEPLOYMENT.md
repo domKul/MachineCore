@@ -24,6 +24,8 @@ Production target on a Linux VPS:
 
 Use separate dev/prod configuration, health checks, resource bounds, structured logs with redaction, and secrets from environment/secret storage. Expose only required HTTP/HTTPS ports; never expose PostgreSQL or Redis to the public internet. Run migrations once as an explicit release action after backup and compatibility review, not at every web container start. Use expand/contract migrations when two application versions may overlap.
 
+For a clean installation, apply migrations and explicitly run `python manage.py bootstrap_admin` with `MACHINECORE_ADMIN_EMAIL` and a strong `MACHINECORE_ADMIN_PASSWORD` supplied through the VPS secret store or a restricted environment file. The command creates only the first platform administrator and requires a password change at first login. Do not put these credentials in Git, command history, or deployment logs. After first login, the administrator can create organizations and provision users with temporary passwords; each provisioned user must replace the initial password before using any other API.
+
 ## Release runbook
 
 1. Confirm required CI checks pass on the exact approved commit.

@@ -19,11 +19,11 @@ export default function LoginPage() {
     setError("");
     setPending(true);
     try {
-      await apiRequest("/api/v1/auth/login/", {
+      const result = await apiRequest<{ user: { must_change_password: boolean } }>("/api/v1/auth/login/", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
-      router.replace("/app");
+      router.replace(result.user.must_change_password ? "/app/account" : "/app");
       router.refresh();
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
@@ -41,7 +41,7 @@ export default function LoginPage() {
         </Link>
         <p className="eyebrow">Przestrzeń projektowa</p>
         <h1 id="login-title">Zaloguj się</h1>
-        <p className="intro">Zaloguj się na konto zaproszone do firmy.</p>
+        <p className="intro">Zaloguj się na konto zaproszone lub utworzone przez administratora.</p>
         <form className="form-stack" onSubmit={submit}>
           <label htmlFor="email">Adres e-mail</label>
           <input
@@ -72,7 +72,7 @@ export default function LoginPage() {
           <Link href="/password-reset">Nie pamiętasz hasła?</Link>
           <Link href="/resend-verification">Wyślij ponownie link potwierdzający</Link>
         </div>
-        <p className="form-hint">Konto utworzysz po przyjęciu zaproszenia od administratora firmy.</p>
+        <p className="form-hint">Konto tworzy administrator firmy. Jeśli otrzymałeś hasło początkowe, po zalogowaniu ustawisz własne.</p>
       </section>
     </main>
   );

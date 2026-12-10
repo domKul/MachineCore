@@ -35,6 +35,10 @@ export default function AccountPage() {
       setCurrentPassword("");
       setNewPassword("");
       setNotice("Hasło zostało zmienione.");
+      if (user?.must_change_password) {
+        setUser({ ...user, must_change_password: false });
+        router.replace("/app");
+      }
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
     } finally {
@@ -56,6 +60,7 @@ export default function AccountPage() {
           </div>
         </div>
         <section className="panel">
+          {user.must_change_password && <p className="notice" role="status">Administrator utworzył Twoje konto. Zmień hasło, aby rozpocząć pracę.</p>}
           <h2>Zmień hasło</h2>
           <form className="form-stack account-form" onSubmit={changePassword}>
             <label htmlFor="current-password">Aktualne hasło</label>

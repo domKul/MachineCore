@@ -34,7 +34,7 @@ class OrganizationUpdateSerializer(serializers.ModelSerializer):
 
 class PlatformOrganizationCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=200, trim_whitespace=True)
-    owner_email = serializers.EmailField()
+    owner_email = serializers.EmailField(required=False, allow_blank=True)
 
 
 class OrganizationMembershipSerializer(serializers.ModelSerializer):
@@ -42,6 +42,9 @@ class OrganizationMembershipSerializer(serializers.ModelSerializer):
     first_name = serializers.CharField(source="user.first_name", read_only=True)
     last_name = serializers.CharField(source="user.last_name", read_only=True)
     email_verified = serializers.SerializerMethodField()
+    must_change_password = serializers.BooleanField(
+        source="user.must_change_password", read_only=True
+    )
 
     class Meta:
         model = OrganizationMembership
@@ -51,6 +54,7 @@ class OrganizationMembershipSerializer(serializers.ModelSerializer):
             "first_name",
             "last_name",
             "email_verified",
+            "must_change_password",
             "role",
             "is_active",
             "joined_at",
@@ -62,6 +66,7 @@ class OrganizationMembershipSerializer(serializers.ModelSerializer):
             "first_name",
             "last_name",
             "email_verified",
+            "must_change_password",
             "joined_at",
             "deactivated_at",
         ]
@@ -83,6 +88,20 @@ class OrganizationMembershipUpdateSerializer(serializers.Serializer):
 class OrganizationInvitationCreateSerializer(serializers.Serializer):
     email = serializers.EmailField()
     role = serializers.ChoiceField(choices=OrganizationMembership.Role.choices)
+
+
+class CompanyUserCreateSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(min_length=10, trim_whitespace=False, write_only=True)
+    role = serializers.ChoiceField(
+        choices=[
+            OrganizationMembership.Role.OWNER,
+            OrganizationMembership.Role.ADMIN,
+            OrganizationMembership.Role.PROJECT_MANAGER,
+            OrganizationMembership.Role.EDITOR,
+            OrganizationMembership.Role.OBSERVER,
+        ]
+    )
 
 
 class OrganizationInvitationSerializer(serializers.ModelSerializer):

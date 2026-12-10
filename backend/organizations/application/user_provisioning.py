@@ -1,0 +1,43 @@
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from organizations.application.audit import record_event
+from organizations.models import Organization, OrganizationMembership
+from users.models import User
+
+
+@transaction.atomic
+def create_company_user(
+    *, organization: Organization, actor: User, email: str, password: str, role: str
+) -> OrganizationMembership:
+    if not actor.is_platform_admin:
+        raise PermissionDenied("Brak uprawnień do tworzenia kont użytkowników.")
+    normalized_email = User.objects.normalize_email(email)
+    if User.objects.filter(email=normalized_email).exists():
+        raise ValidationError({"email": "Konto z tym adresem e-mail już istnieje."})
+    user = User(
+        email=normalized_email,
+        is_active=True,
+        email_verified_at=timezone.now(),
+        must_change_password=True,
+    )
+    validate_password(password, user)
+    user.set_password(password)
+    user.save()
+    membership = OrganizationMembership.objects.create(
+        organization=organization,
+        user=user,
+        role=role,
+        invited_by=actor,
+    )
+    record_event(
+        organization=organization,
+        actor=actor,
+        action="user.provisioned",
+        target_type="membership",
+        target_id=membership.id,
+        metadata={"role": role},
+    )
+    return membership

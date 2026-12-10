@@ -5,6 +5,8 @@ Status: v2.0 architecture baseline accepted on 2026-12-09. Threat-model and veri
 ## Identity, sessions and authorization
 
 - Use a custom Django `AbstractUser` from the first migration, normalized unique email, Argon2, email verification, invitation, password reset and deactivation flows.
+- Provision the first platform administrator only through the explicit runtime-secret bootstrap command. Platform administrator cross-tenant access is distinct from company membership and all mutations remain audited.
+- Directly provisioned company users receive a temporary password, are marked for forced password change, and are blocked server-side from other APIs until they change it.
 - Use same-site Django sessions with `HttpOnly`, production `Secure`, deliberate `SameSite`, session rotation and server-side invalidation. Protect unsafe requests with CSRF middleware. Keep CORS deny-by-default.
 - Do not put session credentials or bearer tokens in `localStorage`; do not forward user cookies, authorization headers or client certificates to external sites.
 - Apply login/reset throttles, neutral login errors, secure single-use reset/invitation tokens and session revocation when an account is disabled.
