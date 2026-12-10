@@ -25,6 +25,7 @@ type History = { id: string; old_amount: string | null; new_amount: string | nul
 type Draft = Omit<Component, "id" | "is_archived" | "default_unit_price"> & {
   default_unit_price: string;
 };
+const PAGE_SIZE = 10;
 
 function emptyDraft(currency = "PLN"): Draft {
   return { name: "", manufacturer: "", part_number: "", description: "", default_unit_price: "", currency, tax_basis: "unknown", supplier: "", product_url: "", photo_url: "", documentation_url: "" };
@@ -57,7 +58,7 @@ export default function CatalogWorkspace() {
       const [me, result] = await Promise.all([
         apiRequest<{ user: AppUser }>("/api/v1/auth/me/"),
         apiRequest<{ components: Component[]; can_manage_catalog: boolean; default_currency: string; next_offset: number | null }>(
-          `/api/v1/components/?q=${encodeURIComponent(search)}&include_archived=${includeArchived}&limit=50&offset=${offset}`,
+          `/api/v1/components/?q=${encodeURIComponent(search)}&include_archived=${includeArchived}&limit=${PAGE_SIZE}&offset=${offset}`,
         ),
       ]);
       setUser(me.user);
@@ -171,7 +172,7 @@ export default function CatalogWorkspace() {
             </Fragment>)}
           </tbody>
         </table></form></section> : <section className="empty-card"><h2>Brak komponentów</h2><p>{includeArchived ? "Nie znaleziono komponentów dla tego wyszukiwania." : "Dodaj pierwszy komponent do wspólnego katalogu firmy."}</p></section>}
-        <nav className="pagination-controls" aria-label="Stronicowanie katalogu"><button className="button button-secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 50))} type="button">Poprzednie</button><span>Pozycje {components.length ? offset + 1 : 0}–{offset + components.length}</span><button className="button button-secondary" disabled={nextOffset === null} onClick={() => nextOffset !== null && setOffset(nextOffset)} type="button">Następne</button></nav>
+        <nav className="pagination-controls" aria-label="Stronicowanie katalogu"><button className="button button-secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))} type="button">Poprzednie</button><span>Pozycje {components.length ? offset + 1 : 0}–{offset + components.length}</span><button className="button button-secondary" disabled={nextOffset === null} onClick={() => nextOffset !== null && setOffset(nextOffset)} type="button">Następne</button></nav>
       </main>
     </div>
   );
