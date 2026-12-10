@@ -144,3 +144,44 @@ def test_active_organization_context_blocks_cross_tenant_access(owner_and_organi
     response = client.get("/api/v1/organizations/active/")
 
     assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_organization_list_contains_only_companies_with_active_membership(owner_and_organization):
+    owner, organization, _membership = owner_and_organization
+    other_organization = Organization.objects.create(name="Inna", slug="inna")
+    other_user = User.objects.create_user(
+        email="other@example.com", password="a-strong-password", is_active=True
+    )
+    OrganizationMembership.objects.create(
+        organization=other_organization,
+        user=other_user,
+        role=OrganizationMembership.Role.OWNER,
+    )
+    client = APIClient()
+    client.force_authenticate(owner)
+
+    response = client.get("/api/v1/organizations/")
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.data["organizations"]] == [str(organization.id)]
+
+
+@pytest.mark.django_db
+def test_user_cannot_switch_to_company_without_membership(owner_and_organization):
+    owner, organization, _membership = owner_and_organization
+    other_organization = Organization.objects.create(name="Inna", slug="inna")
+    client = APIClient()
+    client.force_authenticate(owner)
+    session = client.session
+    session["active_organization_id"] = str(organization.id)
+    session.save()
+
+    response = client.post(
+        "/api/v1/organizations/switch/",
+        {"organization_id": str(other_organization.id)},
+        format="json",
+    )
+
+    assert response.status_code == 403
+    assert client.session["active_organization_id"] == str(organization.id)
