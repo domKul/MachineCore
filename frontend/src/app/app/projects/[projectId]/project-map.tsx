@@ -17,10 +17,11 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react";
-import { memo, type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, type CSSProperties, type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 import { AppNav, type AppUser } from "@/app/app-nav";
 import { Modal } from "@/components/modal";
+import { FOLDER_COLORS, FolderColorPicker } from "@/components/folder-color-picker";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 
 type Progress = { progress_percent: number; tasks_completed: number; tasks_total: number };
@@ -29,6 +30,7 @@ type Folder = {
   project_id: string;
   name: string;
   description: string;
+  color: string;
   sort_order: number;
   is_archived: boolean;
   parent_folder_id: string | null;
@@ -52,6 +54,7 @@ type FolderNodeData = {
   kind: "folder";
   title: string;
   description: string;
+  color: string;
   progress: Progress;
   onOpen: () => void;
   onAddChild: () => void;
@@ -97,7 +100,7 @@ const FolderNode = memo(function FolderNode({ data, selected }: NodeProps<FlowNo
         ? "Nierozpoczęty"
         : "W trakcie";
   return (
-    <article className={`map-folder-node ${data.progress.progress_percent === 100 && data.progress.tasks_total ? "is-complete" : ""}${selected ? " is-selected" : ""}`}>
+    <article className={`map-folder-node ${data.progress.progress_percent === 100 && data.progress.tasks_total ? "is-complete" : ""}${selected ? " is-selected" : ""}`} style={{ "--folder-accent": data.color } as CSSProperties}>
       <span className="map-node-kicker">Folder</span>
       <strong>{data.title}</strong>
       <span className="map-node-description">{data.description || "Bez opisu"}</span>
@@ -169,6 +172,7 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
           kind: "folder",
           title: folder.name,
           description: folder.description,
+          color: folder.color,
           progress: folder,
           onOpen: () => onOpenFolder(folder.id),
           onAddChild: () => onAddChild(folder.id),
@@ -208,7 +212,7 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
       type: "smoothstep",
       selectable: false,
       deletable: false,
-      style: { stroke: folder.progress_percent === 100 && folder.tasks_total > 0 ? "#438e74" : "#547bb8", strokeWidth: 2 },
+      style: { stroke: folder.color, strokeWidth: 2 },
     };
   }), [positions, workspace.folders, workspace.project.id]);
 
@@ -245,7 +249,7 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
         nodeColor={(node) => {
           if (node.type === "project") return "#7ea8ff";
           const data = node.data as FolderNodeData;
-          return data.progress.progress_percent === 100 && data.progress.tasks_total > 0 ? "#59c99e" : "#638ad0";
+          return data.color;
         }}
       />
     </ReactFlow>
@@ -258,6 +262,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [mapSaveState, setMapSaveState] = useState<"saved" | "saving" | "error">("saved");
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
@@ -266,6 +271,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
   const [formName, setFormName] = useState("");
   const [formDescription, setFormDescription] = useState("");
   const [parentFolderId, setParentFolderId] = useState<string | null>(null);
+  const [formColor, setFormColor] = useState(FOLDER_COLORS[0].value);
 
   const load = useCallback(async () => {
     try {
@@ -286,13 +292,15 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  const defaultFolderColor = FOLDER_COLORS[(workspace?.folders.length ?? 0) % FOLDER_COLORS.length].value;
   const openFolderCreate = useCallback((parentId: string | null) => {
     setEditingFolderId(null);
     setFormName("");
     setFormDescription("");
     setParentFolderId(parentId);
+    setFormColor(defaultFolderColor);
     setFolderModalOpen(true);
-  }, []);
+  }, [defaultFolderColor]);
 
   const openFolder = useCallback((folderId: string) => {
     router.push(`/app/projects/${projectId}/folders/${folderId}`);
@@ -303,6 +311,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
   const savePositions = useCallback(async (_event: unknown, _node: FlowNode, allNodes: FlowNode[]) => {
     if (!workspace?.permissions.edit_content) return;
     setPending(true);
+    setMapSaveState("saving");
     setError("");
     try {
       await apiRequest(`/api/v1/projects/${projectId}/map-layout/`, {
@@ -316,7 +325,9 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
           })),
         }),
       });
+      setMapSaveState("saved");
     } catch (requestError) {
+      setMapSaveState("error");
       setError(apiErrorMessage(requestError));
     } finally {
       setPending(false);
@@ -356,6 +367,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
     setEditingFolderId(folder.id);
     setFormName(folder.name);
     setFormDescription(folder.description);
+    setFormColor(folder.color);
     setFolderModalOpen(true);
   }
 
@@ -374,7 +386,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
     setPending(true); setError("");
     try {
       const path = editingFolderId ? `/api/v1/projects/folders/${editingFolderId}/` : `/api/v1/projects/${projectId}/folders/`;
-      await apiRequest(path, { method: editingFolderId ? "PATCH" : "POST", body: JSON.stringify({ name: formName, description: formDescription, ...(!editingFolderId ? { parent_folder_id: parentFolderId } : {}) }) });
+      await apiRequest(path, { method: editingFolderId ? "PATCH" : "POST", body: JSON.stringify({ name: formName, description: formDescription, color: formColor, ...(!editingFolderId ? { parent_folder_id: parentFolderId } : {}) }) });
       setFolderModalOpen(false); setEditingFolderId(null); await load();
     } catch (requestError) { setError(apiErrorMessage(requestError)); }
     finally { setPending(false); }
@@ -405,6 +417,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
             </p>
           </div>
           <div className="project-map-actions">
+            {workspace.permissions.edit_content && <span aria-label={mapSaveState === "saving" ? "Zapisywanie układu mapy" : mapSaveState === "error" ? "Nie udało się zapisać układu mapy" : "Układ mapy zapisany"} className={`map-save-indicator is-${mapSaveState}`} role="status" title={mapSaveState === "saving" ? "Zapisywanie mapy" : mapSaveState === "error" ? "Błąd zapisu mapy" : "Mapa zapisana"}><span aria-hidden="true" /></span>}
             {workspace.permissions.manage_project && <button aria-pressed={editMode} className={`button ${editMode ? "button-primary" : "button-secondary"}`} onClick={() => { setEditMode((value) => !value); setSelectedFolderId(null); }} type="button">{editMode ? "Zakończ edycję" : "Tryb edycji"}</button>}
             {workspace.permissions.manage_members && <Link className="button button-secondary" href={`/app/projects/${projectId}/members`}>Dostęp do projektu</Link>}
             {workspace.permissions.manage_project && <button className="button button-secondary" onClick={openProjectEditor} type="button">Edytuj projekt</button>}
@@ -412,7 +425,6 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
           </div>
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
-        {pending && <p className="map-save-status" role="status">Zapisywanie układu mapy…</p>}
         <section aria-label="Mapa i foldery projektu" className="project-map-canvas">
           <ProjectMapCanvas
             workspace={workspace}
@@ -436,7 +448,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
           {workspace.folders.length ? (
             <div className="folder-card-grid">
               {workspace.folders.map((folder, index) => (
-                <article className="folder-summary-card" key={folder.id}>
+                <article className="folder-summary-card" key={folder.id} style={{ "--folder-accent": folder.color } as CSSProperties}>
                   <Link href={`/app/projects/${projectId}/folders/${folder.id}`}>
                     <span className="folder-summary-mark" aria-hidden="true">▤</span>
                     <strong>{folder.name}</strong>
@@ -467,6 +479,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
         {!editingFolderId && <><label htmlFor="parent-folder">Folder nadrzędny</label><select id="parent-folder" onChange={(event) => setParentFolderId(event.target.value || null)} value={parentFolderId ?? ""}><option value="">Bez folderu nadrzędnego</option>{workspace.folders.map((folder) => <option key={folder.id} value={folder.id}>{"— ".repeat(folderDepth(folder, workspace.folders))}{folder.name}</option>)}</select></>}
         <label htmlFor="folder-name">Nazwa folderu</label><input id="folder-name" maxLength={160} onChange={(event) => setFormName(event.target.value)} required value={formName} />
         <label htmlFor="folder-description">Opis</label><textarea id="folder-description" maxLength={4000} onChange={(event) => setFormDescription(event.target.value)} rows={4} value={formDescription} />
+        <FolderColorPicker onChange={setFormColor} value={formColor} />
         <div className="form-actions"><button className="button button-quiet" onClick={() => setFolderModalOpen(false)} type="button">Anuluj</button><button className="button button-primary" disabled={pending} type="submit">{pending ? "Zapisywanie…" : editingFolderId ? "Zapisz folder" : "Utwórz folder"}</button></div>
       </form></Modal>}
     </div>

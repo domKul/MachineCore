@@ -18,7 +18,7 @@ export type AppUser = {
 
 type Organization = { id: string; name: string; role: string };
 type Project = { id: string; name: string; is_archived: boolean; permissions: { manage_project: boolean } };
-type Folder = { id: string; name: string; progress_percent: number; is_archived: boolean; parent_folder_id: string | null };
+type Folder = { id: string; name: string; color: string; progress_percent: number; is_archived: boolean; parent_folder_id: string | null };
 
 type OrganizationList = { active_organization_id: string | null; organizations: Organization[] };
 
@@ -53,7 +53,7 @@ function SidebarFolders({
         href={`/app/projects/${projectId}/folders/${folder.id}`}
         onClick={onSelect}
         style={{ paddingLeft: 9 + depth * 14 }}
-      ><span className="sidebar-folder-glyph" aria-hidden="true" /><span>{folder.name}</span></Link>
+      ><span className="sidebar-folder-glyph" aria-hidden="true" style={{ color: folder.color }} /><span>{folder.name}</span></Link>
       {hasChildren && <div className="sidebar-folder-children"><SidebarFolders folders={folders} parentId={folder.id} depth={depth + 1} projectId={projectId} pathname={pathname} onSelect={onSelect} /></div>}
     </div>;
   })}</>;

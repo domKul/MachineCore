@@ -50,12 +50,13 @@ graph TD
 Przykład zakłada po pięć zadań w każdym folderze. Nazwy są przykładowe, nie stanowią obowiązkowych kategorii.
 
 - Węzeł projektu: nazwa, całkowity postęp, liczba ukończonych i wszystkich zadań.
-- Węzeł folderu: nazwa, skrócony opis, procent, pasek postępu, licznik zadań. Zielony dla ukończonych, neutralny dla nierozpoczętych, niebieski dla realizowanych; status również tekstowo.
+- Węzeł folderu: nazwa, skrócony opis, procent, pasek postępu, licznik zadań i kolor folderu wybierany z palety. Postęp i stan pokazuje również tekstowo, niezależnie od koloru folderu.
 - Kliknięcie węzła folderu otwiera folder. Powrót do mapy przez nazwę projektu lub breadcrumb.
 - Przesuwanie węzłów, zoom, pan, dopasowanie widoku do ekranu. Pozycje zapisywane w PostgreSQL. Układ wspólny dla projektu; zmiany tylko dla uprawnionych edytorów.
 - Nowy folder automatycznie otrzymuje węzeł i połączenie z folderem nadrzędnym lub projektem; początkowe rozmieszczenie bez nakładania. Archiwizacja folderu obejmuje jego poddrzewo i usuwa je z aktywnego widoku.
 - Mapa nie reprezentuje zależności wykonawczych między zadaniami. Nie tworzyć edytora dowolnych połączeń w MVP.
 - Po zmianie zadań odświeżyć postęp bez konieczności ponownego logowania. Nie wymagać WebSocket w MVP.
+- Wskaźnik zapisu układu jest małą kropką poza mapą: żółta podczas zapisu, zielona po zapisie i czerwona w razie błędu; nie może przesuwać płótna.
 
 ## 5. Zadania i postęp
 

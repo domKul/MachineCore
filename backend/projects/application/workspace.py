@@ -109,6 +109,7 @@ def create_project_with_folders(
             parent_folder=parent,
             name=_validated_name(values["name"], field="folders", maximum=200),
             description=values.get("description", "").strip(),
+            color=values.get("color", Folder.Color.BLUE),
             sort_order=index,
             created_by=context.membership.user,
         )
@@ -176,7 +177,13 @@ def set_project_archived(*, context: OrganizationContext, project: Project, arch
 
 @transaction.atomic
 def create_folder(
-    *, context: OrganizationContext, project: Project, name: str, description="", parent_folder=None
+    *,
+    context: OrganizationContext,
+    project: Project,
+    name: str,
+    description="",
+    parent_folder=None,
+    color=Folder.Color.BLUE,
 ):
     require_project_manager(context=context, project=project)
     if parent_folder is not None and (
@@ -197,6 +204,7 @@ def create_folder(
         parent_folder=parent_folder,
         name=_validated_name(name, field="name", maximum=200),
         description=description.strip(),
+        color=color,
         sort_order=(max_order + 1) if max_order is not None else 0,
         created_by=context.membership.user,
     )
@@ -236,7 +244,9 @@ def create_folder(
 
 
 @transaction.atomic
-def update_folder(*, context: OrganizationContext, folder: Folder, name=None, description=None):
+def update_folder(
+    *, context: OrganizationContext, folder: Folder, name=None, description=None, color=None
+):
     require_project_manager(context=context, project=folder.project)
     changes = []
     if name is not None:
@@ -245,6 +255,9 @@ def update_folder(*, context: OrganizationContext, folder: Folder, name=None, de
     if description is not None:
         folder.description = description.strip()
         changes.append("description")
+    if color is not None:
+        folder.color = color
+        changes.append("color")
     if not changes:
         raise ValidationError("Nie wskazano zmian do zapisania.")
     folder.save(update_fields=[*changes, "updated_at"])

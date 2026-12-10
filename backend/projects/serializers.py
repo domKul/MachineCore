@@ -8,6 +8,9 @@ class InitialFolderSerializer(serializers.Serializer):
     parent_key = serializers.IntegerField(min_value=0, required=False, allow_null=True)
     name = serializers.CharField(max_length=200, trim_whitespace=True)
     description = serializers.CharField(required=False, allow_blank=True, max_length=4000)
+    color = serializers.ChoiceField(
+        choices=Folder.Color.choices, required=False, default=Folder.Color.BLUE
+    )
 
 
 class ProjectCreateSerializer(serializers.Serializer):
@@ -61,15 +64,19 @@ class FolderCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=200, trim_whitespace=True)
     description = serializers.CharField(required=False, allow_blank=True, max_length=4000)
     parent_folder_id = serializers.UUIDField(required=False, allow_null=True)
+    color = serializers.ChoiceField(
+        choices=Folder.Color.choices, required=False, default=Folder.Color.BLUE
+    )
 
 
 class FolderUpdateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=200, trim_whitespace=True, required=False)
     description = serializers.CharField(required=False, allow_blank=True, max_length=4000)
+    color = serializers.ChoiceField(choices=Folder.Color.choices, required=False)
 
     def validate(self, attrs):
         if not attrs:
-            raise serializers.ValidationError("Podaj nazwę lub opis folderu.")
+            raise serializers.ValidationError("Podaj nazwę, opis lub kolor folderu.")
         return attrs
 
 
@@ -82,6 +89,7 @@ class FolderSerializer(serializers.ModelSerializer):
             "parent_folder_id",
             "name",
             "description",
+            "color",
             "sort_order",
             "is_archived",
             "created_at",

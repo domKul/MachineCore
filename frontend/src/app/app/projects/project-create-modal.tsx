@@ -4,9 +4,10 @@ import { type FormEvent, useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Modal } from "@/components/modal";
+import { FOLDER_COLORS, FolderColorPicker } from "@/components/folder-color-picker";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 
-type FolderDraft = { key: number; parentKey: number | null; name: string; description: string };
+type FolderDraft = { key: number; parentKey: number | null; name: string; description: string; color: string };
 
 export function ProjectCreateModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
@@ -28,7 +29,7 @@ export function ProjectCreateModal({ open, onClose }: { open: boolean; onClose: 
   if (!open) return null;
 
   function addFolder() {
-    setFolders((current) => [...current, { key: nextKey, parentKey: null, name: "", description: "" }]);
+    setFolders((current) => [...current, { key: nextKey, parentKey: null, name: "", description: "", color: FOLDER_COLORS[current.length % FOLDER_COLORS.length].value }]);
     setNextKey((current) => current + 1);
   }
 
@@ -42,11 +43,12 @@ export function ProjectCreateModal({ open, onClose }: { open: boolean; onClose: 
         body: JSON.stringify({
           name,
           description,
-          folders: folders.map(({ key, parentKey, name: folderName, description: folderDescription }) => ({
+          folders: folders.map(({ key, parentKey, name: folderName, description: folderDescription, color }) => ({
             key,
             parent_key: parentKey,
             name: folderName,
             description: folderDescription,
+            color,
           })),
         }),
       });
@@ -83,6 +85,7 @@ export function ProjectCreateModal({ open, onClose }: { open: boolean; onClose: 
             <input id={`new-folder-${folder.key}`} maxLength={200} onChange={(event) => setFolders((current) => current.map((item) => item.key === folder.key ? { ...item, name: event.target.value } : item))} required value={folder.name} />
             <label htmlFor={`new-folder-description-${folder.key}`}>Opis <span className="optional">(opcjonalnie)</span></label>
             <textarea id={`new-folder-description-${folder.key}`} maxLength={4000} onChange={(event) => setFolders((current) => current.map((item) => item.key === folder.key ? { ...item, description: event.target.value } : item))} rows={2} value={folder.description} />
+            <FolderColorPicker onChange={(color) => setFolders((current) => current.map((item) => item.key === folder.key ? { ...item, color } : item))} value={folder.color} />
             <label htmlFor={`new-folder-parent-${folder.key}`}>Folder nadrzędny</label>
             <select id={`new-folder-parent-${folder.key}`} onChange={(event) => setFolders((current) => current.map((item) => item.key === folder.key ? { ...item, parentKey: event.target.value ? Number(event.target.value) : null } : item))} value={folder.parentKey ?? ""}>
               <option value="">Bez folderu nadrzędnego</option>

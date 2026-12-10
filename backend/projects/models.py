@@ -52,6 +52,14 @@ class ProjectMembership(models.Model):
 
 
 class Folder(models.Model):
+    class Color(models.TextChoices):
+        BLUE = "#5B8DEF", "Niebieski"
+        GREEN = "#42B883", "Zielony"
+        PURPLE = "#A779E9", "Fioletowy"
+        AMBER = "#E5A93D", "Bursztynowy"
+        CORAL = "#EF6B73", "Koralowy"
+        TEAL = "#3CBCC3", "Turkusowy"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     organization = models.ForeignKey(
         "organizations.Organization", on_delete=models.PROTECT, related_name="folders"
@@ -62,6 +70,7 @@ class Folder(models.Model):
     )
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
+    color = models.CharField(max_length=7, choices=Color.choices, default=Color.BLUE)
     sort_order = models.PositiveIntegerField(default=0)
     is_archived = models.BooleanField(default=False)
     created_by = models.ForeignKey(

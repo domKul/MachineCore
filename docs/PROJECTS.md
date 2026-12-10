@@ -8,6 +8,7 @@ Project Workspace implementation guide for v2.0, amended by ADR-0007. Project Wo
 - A project belongs to one organization. Folder and task writes are created from server-loaded parents in that organization. A folder parent must belong to the same project and organization; ancestry cannot contain cycles.
 - A project plus all initial folders and initial map positions is one PostgreSQL transaction. Any invalid folder rolls back the full creation.
 - Folders can be nested to any depth. Their order is a project-scoped sequence and can be changed as one atomic request.
+- Each folder has a persisted color selected from the supported UI palette; API validation rejects values outside that palette.
 - Archiving a folder archives its descendant subtree, hides all its map nodes and excludes their active tasks from project progress. Records and positions remain recoverable; restoring the subtree root restores its descendants.
 - An active task has a completion state and can be archived/restored. Only non-archived tasks in non-archived folders contribute to progress. An empty folder reports 0%.
 - Project progress is the completed active task count divided by all active tasks across active folders. It is not the mean of folder percentages and is never independently editable.
@@ -30,6 +31,7 @@ Project Workspace implementation guide for v2.0, amended by ADR-0007. Project Wo
 - `GET/PATCH /api/v1/projects/{id}/` — project details and metadata.
 - `POST /api/v1/projects/{id}/archive/` — archive/restore with `{ "archived": true|false }`.
 - `GET/POST /api/v1/projects/{id}/folders/`; folder creation accepts optional `parent_folder_id`; `POST /api/v1/projects/{id}/folders/reorder/`.
+- Initial project folders and folder create/update accept `color` from the supported palette.
 - `GET/PATCH /api/v1/projects/folders/{id}/`; `POST /api/v1/projects/folders/{id}/archive/`.
 - `GET/POST /api/v1/projects/folders/{id}/tasks/`; `GET/PATCH/DELETE /api/v1/projects/tasks/{id}/`.
 - `POST /api/v1/projects/tasks/{id}/complete/` and `/archive/`.

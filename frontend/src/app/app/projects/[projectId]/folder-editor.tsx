@@ -6,11 +6,13 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { AppNav, type AppUser } from "@/app/app-nav";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { FOLDER_COLORS, FolderColorPicker } from "@/components/folder-color-picker";
 
 type FolderDetails = {
   id: string;
   name: string;
   description: string;
+  color: string;
   is_archived: boolean;
 };
 
@@ -20,6 +22,7 @@ export default function FolderEditor({ projectId, folderId }: { projectId: strin
   const [projectName, setProjectName] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [color, setColor] = useState(FOLDER_COLORS[0].value);
   const [isArchived, setIsArchived] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -40,6 +43,7 @@ export default function FolderEditor({ projectId, folderId }: { projectId: strin
         const folder = await apiRequest<{ folder: FolderDetails }>(`/api/v1/projects/folders/${folderId}/`);
         setName(folder.folder.name);
         setDescription(folder.folder.description);
+        setColor(folder.folder.color);
         setIsArchived(folder.folder.is_archived);
       }
     } catch (requestError) {
@@ -62,7 +66,7 @@ export default function FolderEditor({ projectId, folderId }: { projectId: strin
         : `/api/v1/projects/${projectId}/folders/`;
       await apiRequest(path, {
         method: folderId ? "PATCH" : "POST",
-        body: JSON.stringify({ name, description }),
+        body: JSON.stringify({ name, description, color }),
       });
       router.push(`/app/projects/${projectId}`);
     } catch (requestError) {
@@ -108,6 +112,7 @@ export default function FolderEditor({ projectId, folderId }: { projectId: strin
             <input id="folder-name" maxLength={200} onChange={(event) => setName(event.target.value)} required value={name} />
             <label htmlFor="folder-description">Opis</label>
             <textarea id="folder-description" maxLength={4000} onChange={(event) => setDescription(event.target.value)} rows={4} value={description} />
+            <FolderColorPicker onChange={setColor} value={color} />
             {error && <p className="form-error" role="alert">{error}</p>}
             <div className="form-actions">
               <Link className="button button-quiet" href={`/app/projects/${projectId}`}>Anuluj</Link>

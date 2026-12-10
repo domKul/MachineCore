@@ -100,6 +100,47 @@ def test_project_creation_supports_nested_folders_and_positions(owner_workspace)
 
 
 @pytest.mark.django_db
+def test_folder_colors_are_saved_and_limited_to_the_palette(owner_workspace):
+    owner, organization = owner_workspace
+    client = authenticated_client(owner, organization)
+    project_response = create_project(
+        client,
+        folders=[{"name": "Mechanika", "color": Folder.Color.PURPLE}],
+    )
+    assert project_response.status_code == 201
+    project_id = project_response.json()["project"]["id"]
+    folder = Project.objects.get(pk=project_id).folders.get()
+
+    assert folder.color == Folder.Color.PURPLE
+    assert project_response.json()["folders"][0]["color"] == Folder.Color.PURPLE
+
+    created = client.post(
+        f"/api/v1/projects/{project_id}/folders/",
+        {"name": "Elektryka", "color": Folder.Color.AMBER},
+        format="json",
+    )
+    assert created.status_code == 201
+    created_id = created.json()["id"]
+    assert created.json()["color"] == Folder.Color.AMBER
+
+    updated = client.patch(
+        f"/api/v1/projects/folders/{created_id}/",
+        {"color": Folder.Color.TEAL},
+        format="json",
+    )
+    assert updated.status_code == 200
+    assert updated.json()["color"] == Folder.Color.TEAL
+    assert Folder.objects.get(pk=created_id).color == Folder.Color.TEAL
+
+    invalid = client.patch(
+        f"/api/v1/projects/folders/{created_id}/",
+        {"color": "url(javascript:alert(1))"},
+        format="json",
+    )
+    assert invalid.status_code == 400
+
+
+@pytest.mark.django_db
 def test_folder_creation_scopes_parent_and_archives_descendants(owner_workspace):
     owner, organization = owner_workspace
     client = authenticated_client(owner, organization)

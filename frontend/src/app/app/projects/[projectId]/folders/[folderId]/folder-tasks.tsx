@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type CSSProperties, type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { AppNav, type AppUser } from "@/app/app-nav";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 import { Modal } from "@/components/modal";
+import { FOLDER_COLORS, FolderColorPicker } from "@/components/folder-color-picker";
 import FolderFiles from "./folder-files";
 import FolderComponents from "./folder-components";
 import FolderNotesLinks from "./folder-notes-links";
 
 type Progress = { progress_percent: number; tasks_completed: number; tasks_total: number };
-type Folder = { id: string; project_id: string; name: string; description: string; is_archived: boolean } & Progress;
+type Folder = { id: string; project_id: string; name: string; description: string; color: string; is_archived: boolean } & Progress;
 type Task = { id: string; title: string; description: string; is_completed: boolean; is_archived: boolean };
 type ProjectDetails = {
   project: { id: string; name: string; is_archived: boolean };
@@ -42,6 +43,7 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
   const [editingFolder, setEditingFolder] = useState(false);
   const [folderName, setFolderName] = useState("");
   const [folderDescription, setFolderDescription] = useState("");
+  const [folderColor, setFolderColor] = useState(FOLDER_COLORS[0].value);
 
   const load = useCallback(async () => {
     try {
@@ -127,13 +129,14 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
   function openFolderEditor() {
     setFolderName(folder?.name ?? "");
     setFolderDescription(folder?.description ?? "");
+    setFolderColor(folder?.color ?? FOLDER_COLORS[0].value);
     setEditingFolder(true);
   }
 
   async function saveFolder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setPending(true); setError("");
     try {
-      await apiRequest(`/api/v1/projects/folders/${folderId}/`, { method: "PATCH", body: JSON.stringify({ name: folderName, description: folderDescription }) });
+      await apiRequest(`/api/v1/projects/folders/${folderId}/`, { method: "PATCH", body: JSON.stringify({ name: folderName, description: folderDescription, color: folderColor }) });
       setEditingFolder(false); await load();
     } catch (requestError) { setError(apiErrorMessage(requestError)); }
     finally { setPending(false); }
@@ -191,13 +194,13 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
             <h2>Foldery</h2>
             <nav>
               {folders.map((item) => (
-                <Link className={item.id === folderId ? "is-current" : ""} href={`/app/projects/${projectId}/folders/${item.id}`} key={item.id}>
+                <Link className={item.id === folderId ? "is-current" : ""} href={`/app/projects/${projectId}/folders/${item.id}`} key={item.id} style={{ "--folder-accent": item.color } as CSSProperties}>
                   <span>{item.name}</span><small>{item.progress_percent}%</small>
                 </Link>
               ))}
             </nav>
           </aside>
-          <section className="folder-task-content">
+          <section className="folder-task-content" style={{ "--folder-accent": folder.color } as CSSProperties}>
             <div className="page-heading folder-heading">
               <div><p className="eyebrow">Folder · {folder.progress_percent}% postępu</p><h1>{folder.name}</h1><p className="intro">{folder.description || "Brak opisu folderu."}</p></div>
               <div className="folder-heading-actions">
@@ -265,6 +268,7 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
       {editingFolder && <Modal title="Edytuj folder" onClose={() => setEditingFolder(false)}><form className="form-stack" onSubmit={saveFolder}>
         <label htmlFor="editing-folder-name">Nazwa folderu</label><input id="editing-folder-name" maxLength={160} onChange={(event) => setFolderName(event.target.value)} required value={folderName} />
         <label htmlFor="editing-folder-description">Opis</label><textarea id="editing-folder-description" maxLength={4000} onChange={(event) => setFolderDescription(event.target.value)} rows={3} value={folderDescription} />
+        <FolderColorPicker onChange={setFolderColor} value={folderColor} />
         <div className="form-actions"><button className="button button-quiet" onClick={() => setEditingFolder(false)} type="button">Anuluj</button><button className="button button-primary" disabled={pending} type="submit">{pending ? "Zapisywanie…" : "Zapisz folder"}</button></div>
       </form></Modal>}
     </div>
