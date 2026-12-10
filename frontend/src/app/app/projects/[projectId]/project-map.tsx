@@ -38,6 +38,7 @@ type Folder = {
 } & Progress;
 type SavedPosition = { node_kind: "project" | "folder"; node_id: string; x: number; y: number };
 type Project = { id: string; name: string; description: string; is_archived: boolean };
+type QuickTask = { id: string; title: string; is_completed: boolean; is_archived: boolean };
 type Permissions = { manage_project: boolean; edit_content: boolean; manage_members: boolean };
 type Workspace = {
   project: Project;
@@ -141,6 +142,7 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
   selectedFolderId,
   onSelectFolder,
   onOpenFolder,
+  onShowFolderTasks,
   onAddChild,
   onNodeDragStop,
 }: {
@@ -149,6 +151,7 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
   selectedFolderId: string | null;
   onSelectFolder: (folderId: string | null) => void;
   onOpenFolder: (folderId: string) => void;
+  onShowFolderTasks: (folderId: string) => void;
   onAddChild: (parentId: string | null) => void;
   onNodeDragStop: (event: unknown, node: FlowNode, allNodes: FlowNode[]) => void;
 }) {
@@ -229,9 +232,9 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
   }), [positions, workspace.folders, workspace.project.id]);
 
   const handleNodeClick = useCallback((_event: unknown, node: FlowNode) => {
-    if (node.type === "folder" && !editMode) onOpenFolder(node.id);
+    if (node.type === "folder" && !editMode) onShowFolderTasks(node.id);
     else onSelectFolder(node.type === "folder" ? node.id : null);
-  }, [editMode, onOpenFolder, onSelectFolder]);
+  }, [editMode, onSelectFolder, onShowFolderTasks]);
 
   return (
     <ReactFlow<FlowNode>
@@ -280,6 +283,11 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
   const [pending, setPending] = useState(false);
   const [mapSaveState, setMapSaveState] = useState<"saved" | "saving" | "error">("saved");
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+  const [quickActionFolderId, setQuickActionFolderId] = useState<string | null>(null);
+  const [quickTasks, setQuickTasks] = useState<QuickTask[]>([]);
+  const [quickTasksLoading, setQuickTasksLoading] = useState(false);
+  const [quickTaskError, setQuickTaskError] = useState("");
+  const [updatingQuickTaskIds, setUpdatingQuickTaskIds] = useState<string[]>([]);
   const [editMode, setEditMode] = useState(false);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [folderModalOpen, setFolderModalOpen] = useState(false);
@@ -308,6 +316,16 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  useEffect(() => {
+    if (!quickActionFolderId) return;
+    let cancelled = false;
+    apiRequest<{ tasks: QuickTask[] }>(`/api/v1/projects/folders/${quickActionFolderId}/tasks/`)
+      .then((result) => { if (!cancelled) setQuickTasks(result.tasks); })
+      .catch((requestError) => { if (!cancelled) setQuickTaskError(apiErrorMessage(requestError)); })
+      .finally(() => { if (!cancelled) setQuickTasksLoading(false); });
+    return () => { cancelled = true; };
+  }, [quickActionFolderId]);
+
   const defaultFolderColor = FOLDER_COLORS[(workspace?.folders.length ?? 0) % FOLDER_COLORS.length].value;
   const openFolderCreate = useCallback((parentId: string | null) => {
     setEditingFolderId(null);
@@ -321,6 +339,31 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
   const openFolder = useCallback((folderId: string) => {
     router.push(`/app/projects/${projectId}/folders/${folderId}`);
   }, [projectId, router]);
+
+  const showFolderTasks = useCallback((folderId: string) => {
+    setQuickTasks([]);
+    setQuickTaskError("");
+    setQuickTasksLoading(true);
+    setQuickActionFolderId(folderId);
+  }, []);
+
+  async function toggleQuickTask(task: QuickTask) {
+    if (!workspace?.permissions.edit_content || task.is_archived || updatingQuickTaskIds.includes(task.id)) return;
+    setUpdatingQuickTaskIds((current) => [...current, task.id]);
+    setQuickTaskError("");
+    try {
+      const updated = await apiRequest<QuickTask>(`/api/v1/projects/tasks/${task.id}/complete/`, {
+        method: "POST",
+        body: JSON.stringify({ completed: !task.is_completed }),
+      });
+      setQuickTasks((current) => current.map((item) => item.id === task.id ? updated : item));
+      await load();
+    } catch (requestError) {
+      setQuickTaskError(apiErrorMessage(requestError));
+    } finally {
+      setUpdatingQuickTaskIds((current) => current.filter((id) => id !== task.id));
+    }
+  }
 
   const selectFolder = useCallback((folderId: string | null) => setSelectedFolderId(folderId), []);
 
@@ -448,6 +491,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
             selectedFolderId={selectedFolderId}
             onSelectFolder={selectFolder}
             onOpenFolder={openFolder}
+            onShowFolderTasks={showFolderTasks}
             onAddChild={openFolderCreate}
             onNodeDragStop={savePositions}
           />
@@ -486,6 +530,41 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
           )}
         </section>
       </main>
+      {quickActionFolderId && (() => {
+        const folder = workspace.folders.find((item) => item.id === quickActionFolderId);
+        if (!folder) return null;
+        const canCompleteTasks = workspace.permissions.edit_content && !workspace.project.is_archived;
+        return <Modal
+          title={folder.name}
+          description="Zatwierdź ukończenie zadania tutaj albo otwórz folder, aby przejść do pełnej listy."
+          onClose={() => setQuickActionFolderId(null)}
+        >
+          {quickTaskError && <p className="form-error" role="alert">{quickTaskError}</p>}
+          {quickTasksLoading ? <p role="status">Ładowanie zadań…</p> : quickTasks.length ? (
+            <ul aria-label={`Zadania folderu ${folder.name}`} className="map-folder-task-list">
+              {quickTasks.filter((task) => !task.is_archived).map((task) => (
+                <li className={task.is_completed ? "is-complete" : ""} key={task.id}>
+                  <span>{task.title}</span>
+                  <label>
+                    <input
+                      aria-label={`${task.is_completed ? "Cofnij zatwierdzenie" : "Zatwierdź"} zadanie ${task.title}`}
+                      checked={task.is_completed}
+                      disabled={!canCompleteTasks || updatingQuickTaskIds.includes(task.id)}
+                      onChange={() => void toggleQuickTask(task)}
+                      type="checkbox"
+                    />
+                    {task.is_completed ? "Zatwierdzone" : "Zatwierdź"}
+                  </label>
+                </li>
+              ))}
+            </ul>
+          ) : <div className="empty-card compact-empty"><p>{quickTasks.length ? "Brak aktywnych zadań." : "Ten folder nie ma jeszcze zadań."}</p></div>}
+          <div className="form-actions">
+            <button className="button button-quiet" onClick={() => setQuickActionFolderId(null)} type="button">Zamknij</button>
+            <button className="button button-primary" onClick={() => openFolder(quickActionFolderId)} type="button">Otwórz folder i zadania</button>
+          </div>
+        </Modal>;
+      })()}
       {projectModalOpen && <Modal title="Edytuj projekt" onClose={() => setProjectModalOpen(false)}><form className="form-stack" onSubmit={saveProject}>
         <label htmlFor="project-name">Nazwa projektu</label><input id="project-name" maxLength={160} onChange={(event) => setFormName(event.target.value)} required value={formName} />
         <label htmlFor="project-description">Opis</label><textarea id="project-description" maxLength={4000} onChange={(event) => setFormDescription(event.target.value)} rows={4} value={formDescription} />

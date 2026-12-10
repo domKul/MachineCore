@@ -216,6 +216,12 @@ textarea:focus-visible { outline: 3px solid #65bbb5; outline-offset: 2px; }
 .task-create-form > input, .task-create-form > textarea { grid-column: 1 / -1; }
 .task-create-form > .button { justify-self: start; grid-column: 1 / -1; }
 .task-list, .member-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.map-folder-task-list { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.map-folder-task-list li { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 11px 12px; border: 1px solid #2b3543; border-radius: 9px; background: #111822; color: var(--text); }
+.map-folder-task-list li.is-complete { border-color: rgb(85 201 158 / 35%); background: rgb(41 90 72 / 12%); }
+.map-folder-task-list li > span { min-width: 0; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; }
+.map-folder-task-list label { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; cursor: pointer; }
+.map-folder-task-list input { width: 15px; min-height: 15px; margin: 0; accent-color: #55c99e; }
 .task-grid-scroll { width: 100%; margin-top: 15px; overflow: hidden; border: 1px solid #354152; border-radius: 9px; }
 .task-grid { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
 .task-grid th { position: sticky; top: 0; padding: 10px 12px; border-bottom: 1px solid #3a4657; background: #1b2430; color: #aab8ca; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
