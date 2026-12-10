@@ -18,7 +18,7 @@ export type AppUser = {
 
 type Organization = { id: string; name: string; role: string };
 type Project = { id: string; name: string; is_archived: boolean; permissions: { manage_project: boolean } };
-type Folder = { id: string; name: string; progress_percent: number; is_archived: boolean };
+type Folder = { id: string; name: string; progress_percent: number; is_archived: boolean; parent_folder_id: string | null };
 
 type OrganizationList = { active_organization_id: string | null; organizations: Organization[] };
 
@@ -29,6 +29,36 @@ function roleLabel(role?: string) {
   return "Członek firmy";
 }
 
+function SidebarFolders({
+  folders,
+  projectId,
+  parentId = null,
+  depth = 0,
+  pathname,
+  onSelect,
+}: {
+  folders: Folder[];
+  projectId: string;
+  parentId?: string | null;
+  depth?: number;
+  pathname: string;
+  onSelect: () => void;
+}) {
+  const children = folders.filter((folder) => folder.parent_folder_id === parentId);
+  return <>{children.map((folder) => {
+    const hasChildren = folders.some((item) => item.parent_folder_id === folder.id);
+    return <div className="sidebar-folder-branch" key={folder.id}>
+      <Link
+        className={pathname === `/app/projects/${projectId}/folders/${folder.id}` ? "is-active" : ""}
+        href={`/app/projects/${projectId}/folders/${folder.id}`}
+        onClick={onSelect}
+        style={{ paddingLeft: 9 + depth * 14 }}
+      ><span className="sidebar-folder-glyph" aria-hidden="true" /><span>{folder.name}</span></Link>
+      {hasChildren && <div className="sidebar-folder-children"><SidebarFolders folders={folders} parentId={folder.id} depth={depth + 1} projectId={projectId} pathname={pathname} onSelect={onSelect} /></div>}
+    </div>;
+  })}</>;
+}
+
 export function AppNav({ user }: { user: AppUser }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -37,6 +67,7 @@ export function AppNav({ user }: { user: AppUser }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectFolders, setProjectFolders] = useState<Record<string, Folder[]>>({});
   const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({});
+  const [companyExpanded, setCompanyExpanded] = useState(true);
   const [loadingFolders, setLoadingFolders] = useState<Record<string, boolean>>({});
   const [showArchivedProjects, setShowArchivedProjects] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -167,23 +198,25 @@ export function AppNav({ user }: { user: AppUser }) {
         </Link>
 
         <div className="sidebar-company">
-          <label htmlFor="active-company">FIRMA</label>
-          <div className="sidebar-company-select">
+          <button aria-expanded={companyExpanded} className="sidebar-company-toggle" onClick={() => setCompanyExpanded((value) => !value)} type="button">
             <span className="sidebar-company-icon" aria-hidden="true">⌂</span>
-            <select
-              aria-label="Aktywna firma"
+            <span>{activeOrganization?.name ?? "Wybierz firmę"}</span>
+            <span className={`sidebar-chevron${companyExpanded ? " is-open" : ""}`} />
+          </button>
+          {companyExpanded && <div className="sidebar-company-details">
+            {organizations.length > 1 && <select
+              aria-label="Zmień aktywną firmę"
               id="active-company"
               onChange={(event) => void switchOrganization(event.target.value)}
               value={activeOrganizationId ?? ""}
             >
-              <option value="">Wybierz firmę</option>
               {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
-            </select>
-          </div>
-          {activeOrganization && <small className="sidebar-company-role">{roleLabel(activeOrganization.role)}</small>}
+            </select>}
+            {activeOrganization && <small className="sidebar-company-role">{roleLabel(activeOrganization.role)}</small>}
+          </div>}
         </div>
 
-        <div className="sidebar-project-heading">
+        {companyExpanded && <><div className="sidebar-project-heading">
           <span>PROJEKTY</span>
           {canCreateProject && <button aria-label="Utwórz nowy projekt" className="sidebar-icon-button" onClick={() => setProjectModalOpen(true)} title="Nowy projekt" type="button">+</button>}
         </div>
@@ -213,17 +246,7 @@ export function AppNav({ user }: { user: AppUser }) {
                 {expanded && (
                   <div className="sidebar-folder-list">
                     {loadingFolders[project.id] && <span className="sidebar-loading">Ładowanie folderów…</span>}
-                    {!loadingFolders[project.id] && folders.map((folder) => (
-                      <Link
-                        className={pathname === `/app/projects/${project.id}/folders/${folder.id}` ? "is-active" : ""}
-                        href={`/app/projects/${project.id}/folders/${folder.id}`}
-                        key={folder.id}
-                        onClick={() => setMobileOpen(false)}
-                      >
-                        <span className="sidebar-folder-glyph" aria-hidden="true" />
-                        <span>{folder.name}</span>
-                      </Link>
-                    ))}
+                    {!loadingFolders[project.id] && <SidebarFolders folders={folders} projectId={project.id} pathname={pathname} onSelect={() => setMobileOpen(false)} />}
                     {!loadingFolders[project.id] && folders.length === 0 && <span className="sidebar-loading">Brak folderów</span>}
                   </div>
                 )}
@@ -236,7 +259,7 @@ export function AppNav({ user }: { user: AppUser }) {
               Pokaż zarchiwizowane
             </label>
           )}
-        </nav>
+        </nav></>}
 
         <div className="sidebar-bottom">
           <Link className={`sidebar-utility-link${pathname.startsWith("/app/components") ? " is-active" : ""}`} href="/app/components" onClick={() => setMobileOpen(false)}>

@@ -4,6 +4,8 @@ from projects.models import Folder, MapNodePosition, Project, ProjectMembership,
 
 
 class InitialFolderSerializer(serializers.Serializer):
+    key = serializers.IntegerField(min_value=0, required=False)
+    parent_key = serializers.IntegerField(min_value=0, required=False, allow_null=True)
     name = serializers.CharField(max_length=200, trim_whitespace=True)
     description = serializers.CharField(required=False, allow_blank=True, max_length=4000)
 
@@ -12,6 +14,26 @@ class ProjectCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=200, trim_whitespace=True)
     description = serializers.CharField(required=False, allow_blank=True, max_length=8000)
     folders = InitialFolderSerializer(many=True, required=False, default=list)
+
+    def validate_folders(self, folders):
+        keys = [folder.get("key", index) for index, folder in enumerate(folders)]
+        if len(set(keys)) != len(keys):
+            raise serializers.ValidationError(
+                "Identyfikatory folderów początkowych muszą być unikalne."
+            )
+        index_by_key = {key: index for index, key in enumerate(keys)}
+        for index, folder in enumerate(folders):
+            folder["key"] = keys[index]
+            parent_key = folder.get("parent_key")
+            parent_is_not_earlier = (
+                parent_key is not None
+                and (parent_key not in index_by_key or index_by_key[parent_key] >= index)
+            )
+            if parent_is_not_earlier:
+                raise serializers.ValidationError(
+                    "Folder nadrzędny musi być wcześniej utworzonym folderem w tym formularzu."
+                )
+        return folders
 
 
 class ProjectUpdateSerializer(serializers.Serializer):
@@ -38,6 +60,7 @@ class ProjectSummarySerializer(serializers.ModelSerializer):
 class FolderCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=200, trim_whitespace=True)
     description = serializers.CharField(required=False, allow_blank=True, max_length=4000)
+    parent_folder_id = serializers.UUIDField(required=False, allow_null=True)
 
 
 class FolderUpdateSerializer(serializers.Serializer):
@@ -56,6 +79,7 @@ class FolderSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "project_id",
+            "parent_folder_id",
             "name",
             "description",
             "sort_order",

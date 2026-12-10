@@ -31,11 +31,11 @@ Lista projektów z nazwą, opisem i postępem; możliwość otwarcia, utworzenia
 
 ## 3. Projekty i foldery
 
-Projekt: identyfikator, firma, nazwa, opis, status aktywny/archiwalny, autor, daty utworzenia i modyfikacji. Podczas tworzenia projektu użytkownik może od razu dodać dowolną liczbę folderów z własnymi nazwami i opisami. Foldery można później dodawać, edytować, porządkować i archiwizować. Nie wymagać szablonu branżowego. MVP: jeden poziom folderów pod projektem; dodatkowe zagnieżdżanie wymaga osobnego uzgodnienia.
+Projekt: identyfikator, firma, nazwa, opis, status aktywny/archiwalny, autor, daty utworzenia i modyfikacji. Podczas tworzenia projektu użytkownik może od razu dodać dowolną liczbę folderów z własnymi nazwami i opisami. Foldery można później dodawać, edytować, porządkować i archiwizować. Nie wymagać szablonu branżowego. **Decyzją ADR-0007 foldery mogą być zagnieżdżane na dowolną głębokość.** Każdy folder może być folderem nadrzędnym, a nowy folder można utworzyć pod zaznaczonym węzłem mapy lub wybrać folder nadrzędny z listy.
 
 ## 4. Mapa projektu — centralny ekran
 
-Użyć React Flow (`@xyflow/react`). Mapa ma przypominać mapę myśli, a nie listę etapów ani wykres Gantta. Na środku węzeł projektu, wokół niego połączone węzły folderów.
+Użyć React Flow (`@xyflow/react`). Mapa ma przypominać mapę myśli, a nie listę etapów ani wykres Gantta. Na środku węzeł projektu, wokół niego węzły folderów głównych; foldery podrzędne łączą się z węzłem rodzica.
 
 ```mermaid
 graph TD
@@ -53,7 +53,7 @@ Przykład zakłada po pięć zadań w każdym folderze. Nazwy są przykładowe, 
 - Węzeł folderu: nazwa, skrócony opis, procent, pasek postępu, licznik zadań. Zielony dla ukończonych, neutralny dla nierozpoczętych, niebieski dla realizowanych; status również tekstowo.
 - Kliknięcie węzła folderu otwiera folder. Powrót do mapy przez nazwę projektu lub breadcrumb.
 - Przesuwanie węzłów, zoom, pan, dopasowanie widoku do ekranu. Pozycje zapisywane w PostgreSQL. Układ wspólny dla projektu; zmiany tylko dla uprawnionych edytorów.
-- Nowy folder automatycznie otrzymuje węzeł i połączenie z projektem; początkowe rozmieszczenie bez nakładania. Archiwizacja usuwa węzeł z aktywnego widoku.
+- Nowy folder automatycznie otrzymuje węzeł i połączenie z folderem nadrzędnym lub projektem; początkowe rozmieszczenie bez nakładania. Archiwizacja folderu obejmuje jego poddrzewo i usuwa je z aktywnego widoku.
 - Mapa nie reprezentuje zależności wykonawczych między zadaniami. Nie tworzyć edytora dowolnych połączeń w MVP.
 - Po zmianie zadań odświeżyć postęp bez konieczności ponownego logowania. Nie wymagać WebSocket w MVP.
 

@@ -48,7 +48,7 @@ erDiagram
 ### Project workspace
 
 - **Project**: organization, name, description, active/archive state, author, timestamps and optimistic version if concurrent edits need it. Do not include machine hierarchy or revision state.
-- **Folder**: organization, project, name, description, sort order, archive state, author and timestamps. Enforce one folder level in application rules; no parent-folder relation.
+- **Folder**: organization, project, optional parent folder, name, description, sort order, archive state, author and timestamps. The parent must belong to the same project and recursive parent traversal must remain acyclic. A nullable self-reference keeps existing flat rows as root folders.
 - **MapNodePosition**: organization, project, node kind (`project`/`folder`), node ID and coordinates. Unique `(project_id, node_kind, node_id)`; folder nodes must be active and belong to that project. Position belongs to the project-wide shared map.
 - **Task**: organization, project, folder, title, optional description, completion/active state, author and timestamps. Keep project ID for tenant-aware referential constraints/querying.
 - **ChecklistItem**: organization, project, folder, task, text, completion and ordering. Checklist items never count as tasks for progress.

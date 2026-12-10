@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Modal } from "@/components/modal";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 
-type FolderDraft = { key: number; name: string; description: string };
+type FolderDraft = { key: number; parentKey: number | null; name: string; description: string };
 
 export function ProjectCreateModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
@@ -28,7 +28,7 @@ export function ProjectCreateModal({ open, onClose }: { open: boolean; onClose: 
   if (!open) return null;
 
   function addFolder() {
-    setFolders((current) => [...current, { key: nextKey, name: "", description: "" }]);
+    setFolders((current) => [...current, { key: nextKey, parentKey: null, name: "", description: "" }]);
     setNextKey((current) => current + 1);
   }
 
@@ -42,7 +42,9 @@ export function ProjectCreateModal({ open, onClose }: { open: boolean; onClose: 
         body: JSON.stringify({
           name,
           description,
-          folders: folders.map(({ name: folderName, description: folderDescription }) => ({
+          folders: folders.map(({ key, parentKey, name: folderName, description: folderDescription }) => ({
+            key,
+            parent_key: parentKey,
             name: folderName,
             description: folderDescription,
           })),
@@ -81,7 +83,12 @@ export function ProjectCreateModal({ open, onClose }: { open: boolean; onClose: 
             <input id={`new-folder-${folder.key}`} maxLength={200} onChange={(event) => setFolders((current) => current.map((item) => item.key === folder.key ? { ...item, name: event.target.value } : item))} required value={folder.name} />
             <label htmlFor={`new-folder-description-${folder.key}`}>Opis <span className="optional">(opcjonalnie)</span></label>
             <textarea id={`new-folder-description-${folder.key}`} maxLength={4000} onChange={(event) => setFolders((current) => current.map((item) => item.key === folder.key ? { ...item, description: event.target.value } : item))} rows={2} value={folder.description} />
-            <button className="subtle-link" onClick={() => setFolders((current) => current.filter((item) => item.key !== folder.key))} type="button">Usuń folder</button>
+            <label htmlFor={`new-folder-parent-${folder.key}`}>Folder nadrzędny</label>
+            <select id={`new-folder-parent-${folder.key}`} onChange={(event) => setFolders((current) => current.map((item) => item.key === folder.key ? { ...item, parentKey: event.target.value ? Number(event.target.value) : null } : item))} value={folder.parentKey ?? ""}>
+              <option value="">Bez folderu nadrzędnego</option>
+              {folders.filter((candidate) => candidate.key < folder.key).map((candidate) => <option key={candidate.key} value={candidate.key}>— {candidate.name || "Folder " + (folders.indexOf(candidate) + 1)}</option>)}
+            </select>
+            <button className="subtle-link" onClick={() => setFolders((current) => current.filter((item) => item.key !== folder.key).map((item) => item.parentKey === folder.key ? { ...item, parentKey: null } : item))} type="button">Usuń folder</button>
           </fieldset>
         ))}
         <div className="form-actions">

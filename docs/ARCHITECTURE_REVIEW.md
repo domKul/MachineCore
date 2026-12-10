@@ -27,7 +27,7 @@ Status: **approved by the product owner on 2026-12-09**. This v2.0 baseline repl
 | DDD style | Pragmatic bounded contexts, explicit ownership and inward dependencies; no repository abstraction for simple CRUD | A rigid layered framework would add ceremony without protecting additional invariants. |
 | Tenancy | Shared PostgreSQL schema with explicit `organization_id` and server-side authorization | Schema/database per tenant adds operational complexity; reconsider only if isolation needs change. |
 | Browser auth | Django same-site session, HttpOnly cookie and CSRF | Browser JWT storage increases token exposure and is unnecessary for this app. |
-| Project structure | Organization → project → one-level user-named folders → content | No machine hierarchy or fixed discipline templates in MVP; nesting requires a new decision. |
+| Project structure | Organization → project → recursive user-named folders → content | No machine hierarchy or fixed discipline templates; recursive folders are approved by ADR-0007. |
 | Project map | React Flow mind-map with one shared project layout stored in PostgreSQL | Per-user map layouts diverge; arbitrary edges imply unsupported workflow semantics. |
 | Progress | Derived from completed active tasks divided by all active tasks; equal weights | Stored editable percentages become inconsistent with task truth. |
 | Files | Private persistent volume; PostgreSQL metadata; authorized backend streaming | Public object URLs risk cross-tenant exposure; private object storage is a later scale option. |

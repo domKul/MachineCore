@@ -76,6 +76,79 @@ def test_project_with_any_number_of_folders_is_atomic_and_persists_map_nodes(own
 
 
 @pytest.mark.django_db
+def test_project_creation_supports_nested_folders_and_positions(owner_workspace):
+    owner, organization = owner_workspace
+    client = authenticated_client(owner, organization)
+    response = create_project(
+        client,
+        folders=[
+            {"key": 10, "name": "Mechanika"},
+            {"key": 11, "parent_key": 10, "name": "Napęd"},
+            {"key": 12, "parent_key": 11, "name": "Silnik"},
+        ],
+    )
+    assert response.status_code == 201
+    project = Project.objects.get(pk=response.json()["project"]["id"])
+    root = project.folders.get(name="Mechanika")
+    child = project.folders.get(name="Napęd")
+    grandchild = project.folders.get(name="Silnik")
+    assert child.parent_folder_id == root.id
+    assert grandchild.parent_folder_id == child.id
+    assert MapNodePosition.objects.get(project=project, node_id=child.id).x == (
+        MapNodePosition.objects.get(project=project, node_id=root.id).x + 350
+    )
+
+
+@pytest.mark.django_db
+def test_folder_creation_scopes_parent_and_archives_descendants(owner_workspace):
+    owner, organization = owner_workspace
+    client = authenticated_client(owner, organization)
+    project_id = create_project(client).json()["project"]["id"]
+    root_response = client.post(
+        f"/api/v1/projects/{project_id}/folders/", {"name": "Główna"}, format="json"
+    )
+    assert root_response.status_code == 201
+    root_id = root_response.json()["id"]
+    child_response = client.post(
+        f"/api/v1/projects/{project_id}/folders/",
+        {"name": "Podfolder", "parent_folder_id": root_id},
+        format="json",
+    )
+    assert child_response.status_code == 201
+    assert child_response.json()["parent_folder_id"] == root_id
+    child_id = child_response.json()["id"]
+    archived = client.post(
+        f"/api/v1/projects/folders/{root_id}/archive/", {"archived": True}, format="json"
+    )
+    assert archived.status_code == 200
+    assert Folder.objects.get(pk=root_id).is_archived
+    assert Folder.objects.get(pk=child_id).is_archived
+    restored = client.post(
+        f"/api/v1/projects/folders/{root_id}/archive/", {"archived": False}, format="json"
+    )
+    assert restored.status_code == 200
+    assert not Folder.objects.get(pk=child_id).is_archived
+
+
+@pytest.mark.django_db
+def test_folder_parent_must_be_in_the_same_active_project(owner_workspace):
+    owner, organization = owner_workspace
+    client = authenticated_client(owner, organization)
+    first_id = create_project(client, "Pierwszy").json()["project"]["id"]
+    second_id = create_project(client, "Drugi").json()["project"]["id"]
+    parent = client.post(
+        f"/api/v1/projects/{first_id}/folders/", {"name": "Rodzic"}, format="json"
+    ).json()
+    response = client.post(
+        f"/api/v1/projects/{second_id}/folders/",
+        {"name": "Obcy podfolder", "parent_folder_id": parent["id"]},
+        format="json",
+    )
+    assert response.status_code == 404
+    assert not Project.objects.get(pk=second_id).folders.exists()
+
+
+@pytest.mark.django_db
 def test_folder_order_requires_the_complete_active_set_and_persists(owner_workspace):
     owner, organization = owner_workspace
     client = authenticated_client(owner, organization)

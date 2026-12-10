@@ -45,8 +45,21 @@ def _create_positions(*, project: Project, actor, folders: list[Folder]) -> None
         y=0,
         updated_by=actor,
     )
-    for index, folder in enumerate(folders):
-        x, y = _radial_position(index)
+    root_index = 0
+    child_counts = {}
+    for folder in folders:
+        if folder.parent_folder_id:
+            parent_position = MapNodePosition.objects.get(
+                project=project,
+                node_kind=MapNodePosition.NodeKind.FOLDER,
+                node_id=folder.parent_folder_id,
+            )
+            sibling_index = child_counts.get(folder.parent_folder_id, 0)
+            child_counts[folder.parent_folder_id] = sibling_index + 1
+            x, y = parent_position.x + 350, parent_position.y + sibling_index * 220
+        else:
+            x, y = _radial_position(root_index)
+            root_index += 1
         MapNodePosition.objects.create(
             organization=project.organization,
             project=project,
@@ -84,16 +97,23 @@ def create_project_with_folders(
         created_by=context.membership.user,
     )
     created_folders = []
+    folders_by_key = {}
     for index, values in enumerate(folders):
+        parent_key = values.get("parent_key")
+        parent = folders_by_key.get(parent_key) if parent_key is not None else None
+        if parent_key is not None and parent is None:
+            raise ValidationError({"folders": "Nie znaleziono wcześniejszego folderu nadrzędnego."})
         folder = Folder.objects.create(
             organization=context.organization,
             project=project,
+            parent_folder=parent,
             name=_validated_name(values["name"], field="folders", maximum=200),
             description=values.get("description", "").strip(),
             sort_order=index,
             created_by=context.membership.user,
         )
         created_folders.append(folder)
+        folders_by_key[values.get("key", index)] = folder
     _add_membership(project=project, user=context.membership.user, context=context)
     _create_positions(project=project, actor=context.membership.user, folders=created_folders)
     record_event(
@@ -102,7 +122,10 @@ def create_project_with_folders(
         action="project.created",
         target_type="project",
         target_id=project.id,
-        metadata={"folder_count": len(created_folders)},
+        metadata={
+            "folder_count": len(created_folders),
+            "nested_folder_count": sum(bool(item.parent_folder_id) for item in created_folders),
+        },
     )
     return project
 
@@ -152,8 +175,16 @@ def set_project_archived(*, context: OrganizationContext, project: Project, arch
 
 
 @transaction.atomic
-def create_folder(*, context: OrganizationContext, project: Project, name: str, description=""):
+def create_folder(
+    *, context: OrganizationContext, project: Project, name: str, description="", parent_folder=None
+):
     require_project_manager(context=context, project=project)
+    if parent_folder is not None and (
+        parent_folder.project_id != project.id
+        or parent_folder.organization_id != project.organization_id
+        or parent_folder.is_archived
+    ):
+        raise ValidationError({"parent_folder_id": "Wybierz aktywny folder z tego projektu."})
     max_order = (
         Folder.objects.filter(project=project)
         .order_by("-sort_order")
@@ -163,13 +194,28 @@ def create_folder(*, context: OrganizationContext, project: Project, name: str, 
     folder = Folder.objects.create(
         organization=project.organization,
         project=project,
+        parent_folder=parent_folder,
         name=_validated_name(name, field="name", maximum=200),
         description=description.strip(),
         sort_order=(max_order + 1) if max_order is not None else 0,
         created_by=context.membership.user,
     )
-    count = Folder.objects.filter(project=project, is_archived=False).count()
-    x, y = _radial_position(count - 1)
+    if parent_folder:
+        parent_position = MapNodePosition.objects.filter(
+            project=project,
+            node_kind=MapNodePosition.NodeKind.FOLDER,
+            node_id=parent_folder.id,
+        ).first()
+        sibling_index = Folder.objects.filter(
+            project=project, parent_folder=parent_folder
+        ).exclude(id=folder.id).count()
+        x = (parent_position.x if parent_position else 0) + 350
+        y = (parent_position.y if parent_position else 0) + sibling_index * 220
+    else:
+        count = Folder.objects.filter(
+            project=project, is_archived=False, parent_folder__isnull=True
+        ).exclude(id=folder.id).count()
+        x, y = _radial_position(count)
     MapNodePosition.objects.create(
         organization=project.organization,
         project=project,
@@ -250,14 +296,27 @@ def set_folder_archived(*, context: OrganizationContext, folder: Folder, archive
     require_project_manager(context=context, project=folder.project)
     if folder.is_archived == archived:
         return folder
-    folder.is_archived = archived
-    folder.save(update_fields=["is_archived", "updated_at"])
+    descendant_ids = {folder.id}
+    frontier = {folder.id}
+    while frontier:
+        children = set(
+            Folder.objects.filter(project=folder.project, parent_folder_id__in=frontier)
+            .exclude(id__in=descendant_ids)
+            .values_list("id", flat=True)
+        )
+        descendant_ids.update(children)
+        frontier = children
+    Folder.objects.filter(id__in=descendant_ids).update(
+        is_archived=archived, updated_at=timezone.now()
+    )
+    folder.refresh_from_db()
     record_event(
         organization=folder.organization,
         actor=context.membership.user,
         action="folder.archived" if archived else "folder.restored",
         target_type="folder",
         target_id=folder.id,
+        metadata={"descendant_count": max(0, len(descendant_ids) - 1)},
     )
     return folder
 

@@ -21,11 +21,11 @@ Status: Stage 0 interaction baseline approved on 2026-12-09. Desktop browser is 
 └────────────────────┴─────────────────────────────────────────────┘
 ```
 
-The left navigation stays fixed on desktop. Selecting a project opens its map and expands its folder links. A separate chevron collapses/expands folder links without changing the open view. Selecting a folder opens its content. Do not show tasks, files or components in the navigation tree. On narrow screens the sidebar collapses into an accessible drawer. Settings and account menus open upward when placed at the bottom.
+The left navigation stays fixed on desktop. The active company is the tree root; its chevron expands or collapses the project list. Selecting a project opens its map and expands its folder links. A separate chevron collapses/expands folder links without changing the open view. Selecting a folder opens its content. Do not show tasks, files or components in the navigation tree. On narrow screens the sidebar collapses into an accessible drawer. Settings and account menus open upward when placed at the bottom.
 
 ## Project map
 
-Use `@xyflow/react` as a mind-map canvas, not a Gantt chart or task dependency graph. Center a project node, connect it to one node per active folder, and do not permit arbitrary user-created edges.
+Use `@xyflow/react` as a mind-map canvas, not a Gantt chart or task dependency graph. Center a project node, connect it to each root folder, connect child folders to their parent node, and do not permit arbitrary user-created edges.
 
 ```mermaid
 flowchart LR
@@ -40,18 +40,18 @@ flowchart LR
   end
 ```
 
-Project node shows name, project progress and completed/total active tasks. Folder nodes show name, shortened description, progress, completed/total count, progress bar and a textual status. Colors supplement text: green complete, neutral not started, blue in progress. Empty folders show `0%` and `Brak zadań`. Support drag, zoom, pan and fit-to-view. Save a shared project layout in PostgreSQL for authorized editors. A new folder receives an initial non-overlapping node and connector; archiving hides it from active map.
+Project node shows name, project progress and completed/total active tasks. Folder nodes show name, shortened description, progress, completed/total count, progress bar and a textual status. Colors supplement text: green complete, neutral not started, blue in progress. Empty folders show `0%` and `Brak zadań`. Support drag, zoom, pan and fit-to-view. Save a shared project layout in PostgreSQL for authorized editors without reloading the workspace after a drag. In view mode, clicking a folder opens it and nodes remain movable. The explicit edit mode reveals folder creation actions; selecting a folder lets the user create a child, and the new-folder dialog also has a parent-folder selector. A new folder receives an initial non-overlapping node and connector to its parent or the project. Archiving hides the full descendant subtree from the active map.
 
 ## Create project and folders
 
 1. User chooses `+ Nowy projekt`.
 2. Form asks for required project name and optional description.
-3. User can add zero or more folder rows with required names and optional descriptions. Do not force industry templates or predefined categories.
+3. User can add zero or more folder rows with required names, optional descriptions and an optional parent selected from earlier rows. Do not force industry templates or predefined categories.
 4. Client shows validation; server revalidates organization permission and all fields.
 5. Backend creates project and initial folders atomically and assigns initial map positions.
 6. On success, open the project map; expanded folder links appear in navigation. On failure, preserve entered form values and show a Polish error.
 
-Folder editing, ordering and archiving are available from the project. MVP supports one folder level; no nested folders.
+Folder editing, ordering and archiving are available from the project. Folders can be nested to any depth. Archiving a folder archives all descendants; restoring that folder restores the subtree.
 
 ## Folder view
 

@@ -214,7 +214,19 @@ def project_folder_list_create_view(request, project_id):
         )
     serializer = FolderCreateSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    folder = create_folder(context=context, project=project, **serializer.validated_data)
+    values = dict(serializer.validated_data)
+    parent_id = values.pop("parent_folder_id", None)
+    parent_folder = None
+    if parent_id is not None:
+        parent_folder = get_object_or_404(
+            Folder.objects.filter(
+                organization=context.organization, project=project, is_archived=False
+            ),
+            id=parent_id,
+        )
+    folder = create_folder(
+        context=context, project=project, parent_folder=parent_folder, **values
+    )
     return Response(
         {**FolderSerializer(folder).data, **folder_progress(folder)},
         status=status.HTTP_201_CREATED,

@@ -7,7 +7,7 @@ Status: Stage 0 DDD model approved on 2026-12-09. Names describe domain ownershi
 | Context | Owns | Core rules |
 |---|---|---|
 | **Accounts & Organizations** | User identity, organizations, memberships, invitations, organization roles, preferences and audit events | Public signup is disabled. Membership and invitation are organization scoped. A verified, active membership is required for tenant work. |
-| **Project Workspace** | Projects, project memberships, folders, tasks, checklist items and shared map positions | A project belongs to one organization. Folders are one level below the project. Progress is derived from active tasks. Map positions belong to the shared project layout. |
+| **Project Workspace** | Projects, project memberships, recursive folders, tasks, checklist items and shared map positions | A project belongs to one organization. Folders form an acyclic tree within one project. Progress is derived from active tasks. Map positions belong to the shared project layout. |
 | **Catalog & Costs** | Organization-private catalog components, folder component rows and price history | Catalog data is reusable; each folder row owns its quantity and accepted project price. Catalog changes do not silently alter existing folder prices. |
 | **Files & Notes** | Folder file metadata, task attachments, notes and links | Physical files use server-generated private keys. Every read, write, move and download is authorized through the owning organization/project/folder. |
 | **Price AI** | Manual price-update jobs and per-item proposals | Jobs target one folder and start only on a user action. AI proposes; the backend validates and the user approves before price/history writes. |
@@ -40,9 +40,9 @@ Arrows grant access to published interfaces and stable IDs, not permission to im
 - **Organization**: organization profile and lifecycle. Membership management is a separate use case; deleting an organization is not a casual cascade.
 - **Invitation**: normalized email, organization, proposed role, token hash, expiry, issuer and accepted/revoked state. Acceptance validates email, state and expiry transactionally; a token is single use.
 - **Project**: organization, name, description, active/archive state and author. Project-level membership can narrow organization access. Creating a project with initial folders is one transaction.
-- **Folder**: project, user-supplied name and description, ordering and active/archive state. There is one folder level in the MVP. Archiving excludes it and its active tasks from progress.
+- **Folder**: project, optional parent folder in the same project, user-supplied name and description, ordering and active/archive state. Folder ancestry is acyclic; archiving a folder archives its entire subtree and excludes those folders and tasks from progress.
 - **Task**: folder, title, optional description, completion state, author and timestamps. Only active tasks contribute to progress; checklist items are not separate tasks.
-- **MapPosition**: project and node identity (project or active folder) with coordinates. One shared layout per project. Position changes require edit permission and never create arbitrary edges.
+- **MapPosition**: project and node identity (project or active folder) with coordinates. One shared layout per project. Position changes require edit permission and never create arbitrary edges; an edge joins each folder to its parent folder or the project.
 - **Component**: organization-owned catalog item; name, optional manufacturer/MPN, description, default price and provenance. Missing price is distinct from zero.
 - **FolderComponent**: folder, component, quantity/unit, accepted project price, currency/tax basis and optional item URL. Catalog price is copied as a default at creation, not referenced as a live value.
 - **PriceHistory**: append-only record targeting either a catalog component or folder component, with previous/new price, currency, tax basis, source, timestamp and actor. Every explicit catalog or folder price change creates a row; archive and non-price edits do not.

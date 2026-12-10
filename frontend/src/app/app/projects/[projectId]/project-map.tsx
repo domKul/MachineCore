@@ -9,11 +9,13 @@ import {
   Controls,
   Handle,
   MiniMap,
+  NodeToolbar,
   Position,
   ReactFlow,
   type Edge,
   type Node,
   type NodeProps,
+  type NodeChange,
 } from "@xyflow/react";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
@@ -29,6 +31,7 @@ type Folder = {
   description: string;
   sort_order: number;
   is_archived: boolean;
+  parent_folder_id: string | null;
 } & Progress;
 type SavedPosition = { node_kind: "project" | "folder"; node_id: string; x: number; y: number };
 type Project = { id: string; name: string; description: string; is_archived: boolean };
@@ -50,8 +53,22 @@ type FolderNodeData = {
   title: string;
   description: string;
   progress: Progress;
+  onOpen: () => void;
+  onAddChild: () => void;
+  canAddChild: boolean;
+  editMode: boolean;
 };
 type FlowNode = Node<ProjectNodeData | FolderNodeData, "project" | "folder">;
+
+function folderDepth(folder: Folder, folders: Folder[]) {
+  let depth = 0;
+  let parentId = folder.parent_folder_id;
+  while (parentId) {
+    depth += 1;
+    parentId = folders.find((item) => item.id === parentId)?.parent_folder_id ?? null;
+  }
+  return depth;
+}
 
 const nodeTypes = { project: ProjectNode, folder: FolderNode };
 
@@ -72,7 +89,7 @@ function ProjectNode({ data }: NodeProps<FlowNode>) {
   );
 }
 
-function FolderNode({ data }: NodeProps<FlowNode>) {
+function FolderNode({ data, selected }: NodeProps<FlowNode>) {
   if (data.kind !== "folder") return null;
   const status = data.progress.tasks_total === 0
     ? "Brak zadań"
@@ -82,17 +99,24 @@ function FolderNode({ data }: NodeProps<FlowNode>) {
         ? "Nierozpoczęty"
         : "W trakcie";
   return (
-    <article className={`map-folder-node ${data.progress.progress_percent === 100 && data.progress.tasks_total ? "is-complete" : ""}`}>
+    <article className={`map-folder-node ${data.progress.progress_percent === 100 && data.progress.tasks_total ? "is-complete" : ""}${selected ? " is-selected" : ""}`}>
       <span className="map-node-kicker">Folder</span>
       <strong>{data.title}</strong>
       <span className="map-node-description">{data.description || "Bez opisu"}</span>
       <span className="map-node-progress">{data.progress.progress_percent}% · {status}</span>
       <span className="map-node-tasks">{data.progress.tasks_completed}/{data.progress.tasks_total} zadań</span>
       <span className="map-node-progress-track"><span style={{ width: `${data.progress.progress_percent}%` }} /></span>
+      {data.editMode && <NodeToolbar isVisible={selected} position={Position.Top}>
+        <div className="map-node-toolbar"><button className="button button-quiet" onClick={data.onOpen} type="button">Otwórz folder</button>{data.canAddChild && <button className="button button-primary" onClick={data.onAddChild} type="button">+ Podfolder</button>}</div>
+      </NodeToolbar>}
       <Handle id="target-top" type="target" position={Position.Top} />
       <Handle id="target-right" type="target" position={Position.Right} />
       <Handle id="target-bottom" type="target" position={Position.Bottom} />
       <Handle id="target-left" type="target" position={Position.Left} />
+      <Handle id="source-top" type="source" position={Position.Top} />
+      <Handle id="source-right" type="source" position={Position.Right} />
+      <Handle id="source-bottom" type="source" position={Position.Bottom} />
+      <Handle id="source-left" type="source" position={Position.Left} />
     </article>
   );
 }
@@ -103,11 +127,15 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+  const [editMode, setEditMode] = useState(false);
+  const [draftPositions, setDraftPositions] = useState<Record<string, { x: number; y: number }>>({});
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [folderModalOpen, setFolderModalOpen] = useState(false);
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
   const [formName, setFormName] = useState("");
   const [formDescription, setFormDescription] = useState("");
+  const [parentFolderId, setParentFolderId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -128,6 +156,14 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  const openFolderCreate = useCallback((parentId: string | null = selectedFolderId) => {
+    setEditingFolderId(null);
+    setFormName("");
+    setFormDescription("");
+    setParentFolderId(parentId);
+    setFolderModalOpen(true);
+  }, [selectedFolderId]);
+
   const positions = useMemo(() => new Map(
     (workspace?.map_positions ?? []).map((position) => [`${position.node_kind}:${position.node_id}`, position]),
   ), [workspace]);
@@ -138,8 +174,9 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
     const values: FlowNode[] = [{
       id: workspace.project.id,
       type: "project",
-      position: { x: projectPosition?.x ?? 0, y: projectPosition?.y ?? 0 },
+      position: draftPositions[workspace.project.id] ?? { x: projectPosition?.x ?? 0, y: projectPosition?.y ?? 0 },
       data: { kind: "project", title: workspace.project.name, progress: workspace.progress },
+      selected: false,
       draggable: workspace.permissions.edit_content,
     }];
     workspace.folders.forEach((folder, index) => {
@@ -149,30 +186,41 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
       values.push({
         id: folder.id,
         type: "folder",
-        position: { x: position?.x ?? radius * Math.cos(angle), y: position?.y ?? radius * Math.sin(angle) },
+        selected: editMode && selectedFolderId === folder.id,
+      position: draftPositions[folder.id] ?? (position
+        ? { x: position.x, y: position.y }
+        : folder.parent_folder_id && positions.get(`folder:${folder.parent_folder_id}`)
+          ? { x: positions.get(`folder:${folder.parent_folder_id}`)!.x + 350, y: positions.get(`folder:${folder.parent_folder_id}`)!.y }
+          : { x: radius * Math.cos(angle), y: radius * Math.sin(angle) }),
         data: {
           kind: "folder",
           title: folder.name,
           description: folder.description,
           progress: folder,
+          onOpen: () => router.push(`/app/projects/${projectId}/folders/${folder.id}`),
+          onAddChild: () => openFolderCreate(folder.id),
+          canAddChild: workspace.permissions.manage_project,
+          editMode,
         },
         draggable: workspace.permissions.edit_content,
       });
     });
     return values;
-  }, [positions, workspace]);
+  }, [draftPositions, editMode, openFolderCreate, positions, projectId, router, selectedFolderId, workspace]);
 
   const edges = useMemo<Edge[]>(() => workspace
     ? workspace.folders.map((folder) => {
-      const position = positions.get(`folder:${folder.id}`);
-      const x = position?.x ?? 0;
-      const y = position?.y ?? -1;
+      const position = draftPositions[folder.id] ?? positions.get(`folder:${folder.id}`);
+      const parentId = folder.parent_folder_id ?? workspace.project.id;
+      const sourcePosition = draftPositions[parentId] ?? positions.get(`${folder.parent_folder_id ? "folder" : "project"}:${parentId}`);
+      const x = (position?.x ?? 0) - (sourcePosition?.x ?? 0);
+      const y = (position?.y ?? -1) - (sourcePosition?.y ?? 0);
       const horizontal = Math.abs(x) > Math.abs(y);
       const sourceSide = horizontal ? (x >= 0 ? "right" : "left") : (y >= 0 ? "bottom" : "top");
       const targetSide = sourceSide === "right" ? "left" : sourceSide === "left" ? "right" : sourceSide === "bottom" ? "top" : "bottom";
       return {
         id: `${workspace.project.id}-${folder.id}`,
-        source: workspace.project.id,
+        source: folder.parent_folder_id ?? workspace.project.id,
         target: folder.id,
         sourceHandle: `source-${sourceSide}`,
         targetHandle: `target-${targetSide}`,
@@ -185,7 +233,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
         },
       };
     })
-    : [], [positions, workspace]);
+    : [], [draftPositions, positions, workspace]);
 
   const savePositions = useCallback(async (_event: unknown, _node: FlowNode, allNodes: FlowNode[]) => {
     if (!workspace?.permissions.edit_content) return;
@@ -203,13 +251,34 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
           })),
         }),
       });
+      setDraftPositions({});
+      setWorkspace((current) => current ? {
+        ...current,
+        map_positions: allNodes.map((node) => ({
+          node_kind: node.type,
+          node_id: node.id,
+          x: node.position.x,
+          y: node.position.y,
+        })),
+      } : current);
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
-      await load();
     } finally {
       setPending(false);
     }
-  }, [load, projectId, workspace?.permissions.edit_content]);
+  }, [projectId, workspace?.permissions.edit_content]);
+
+  const onNodesChange = useCallback((changes: NodeChange<FlowNode>[]) => {
+    const positionChanges = changes.filter((change) => change.type === "position" && change.position);
+    if (!positionChanges.length) return;
+    setDraftPositions((current) => {
+      const next = { ...current };
+      for (const change of positionChanges) {
+        if (change.type === "position" && change.position) next[change.id] = change.position;
+      }
+      return next;
+    });
+  }, []);
 
   async function moveFolder(folderId: string, delta: number) {
     if (!workspace?.permissions.manage_project) return;
@@ -234,7 +303,11 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
   }
 
   function openNode(_event: unknown, node: FlowNode) {
-    if (node.type === "folder") router.push(`/app/projects/${projectId}/folders/${node.id}`);
+    if (!editMode && node.type === "folder") {
+      router.push(`/app/projects/${projectId}/folders/${node.id}`);
+      return;
+    }
+    setSelectedFolderId(node.type === "folder" ? node.id : null);
   }
 
   function openProjectEditor() {
@@ -266,7 +339,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
     setPending(true); setError("");
     try {
       const path = editingFolderId ? `/api/v1/projects/folders/${editingFolderId}/` : `/api/v1/projects/${projectId}/folders/`;
-      await apiRequest(path, { method: editingFolderId ? "PATCH" : "POST", body: JSON.stringify({ name: formName, description: formDescription }) });
+      await apiRequest(path, { method: editingFolderId ? "PATCH" : "POST", body: JSON.stringify({ name: formName, description: formDescription, ...(!editingFolderId ? { parent_folder_id: parentFolderId } : {}) }) });
       setFolderModalOpen(false); setEditingFolderId(null); await load();
     } catch (requestError) { setError(apiErrorMessage(requestError)); }
     finally { setPending(false); }
@@ -297,9 +370,10 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
             </p>
           </div>
           <div className="project-map-actions">
+            {workspace.permissions.manage_project && <button aria-pressed={editMode} className={`button ${editMode ? "button-primary" : "button-secondary"}`} onClick={() => { setEditMode((value) => !value); setSelectedFolderId(null); }} type="button">{editMode ? "Zakończ edycję" : "Tryb edycji"}</button>}
             {workspace.permissions.manage_members && <Link className="button button-secondary" href={`/app/projects/${projectId}/members`}>Dostęp do projektu</Link>}
             {workspace.permissions.manage_project && <button className="button button-secondary" onClick={openProjectEditor} type="button">Edytuj projekt</button>}
-            {workspace.permissions.manage_project && <button className="button button-primary" onClick={() => { setEditingFolderId(null); setFormName(""); setFormDescription(""); setFolderModalOpen(true); }} type="button">+ Dodaj folder</button>}
+            {editMode && workspace.permissions.manage_project && <button className="button button-primary" onClick={() => openFolderCreate()} type="button">+ Dodaj folder{selectedFolderId ? " podrzędny" : ""}</button>}
           </div>
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
@@ -317,6 +391,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
             deleteKeyCode={null}
             nodesDraggable={workspace.permissions.edit_content}
             onNodeClick={openNode}
+            onNodesChange={onNodesChange}
             onNodeDragStop={savePositions}
             minZoom={0.15}
             maxZoom={2}
@@ -344,6 +419,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
             </div>
           )}
         </section>
+        {selectedFolderId && <div className="map-selection-actions"><span>Wybrano: {workspace.folders.find((folder) => folder.id === selectedFolderId)?.name}</span><button className="button button-quiet" onClick={() => setSelectedFolderId(null)} type="button">Wyczyść wybór</button><button className="button button-secondary" onClick={() => router.push(`/app/projects/${projectId}/folders/${selectedFolderId}`)} type="button">Otwórz folder</button></div>}
         <section className="project-folder-strip" aria-label="Foldery projektu">
           <div className="section-heading"><h2>Foldery</h2><span>{workspace.folders.length}</span></div>
           {workspace.folders.length ? (
@@ -376,7 +452,8 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
         <label htmlFor="project-description">Opis</label><textarea id="project-description" maxLength={4000} onChange={(event) => setFormDescription(event.target.value)} rows={4} value={formDescription} />
         <div className="form-actions"><button className="button button-quiet" onClick={() => setProjectModalOpen(false)} type="button">Anuluj</button><button className="button button-primary" disabled={pending} type="submit">{pending ? "Zapisywanie…" : "Zapisz projekt"}</button></div>
       </form></Modal>}
-      {folderModalOpen && <Modal title={editingFolderId ? "Edytuj folder" : "Nowy folder"} onClose={() => setFolderModalOpen(false)}><form className="form-stack" onSubmit={saveFolder}>
+      {folderModalOpen && <Modal title={editingFolderId ? "Edytuj folder" : parentFolderId ? "Nowy podfolder" : "Nowy folder"} onClose={() => setFolderModalOpen(false)}><form className="form-stack" onSubmit={saveFolder}>
+        {!editingFolderId && <><label htmlFor="parent-folder">Folder nadrzędny</label><select id="parent-folder" onChange={(event) => setParentFolderId(event.target.value || null)} value={parentFolderId ?? ""}><option value="">Bez folderu nadrzędnego</option>{workspace.folders.map((folder) => <option key={folder.id} value={folder.id}>{"— ".repeat(folderDepth(folder, workspace.folders))}{folder.name}</option>)}</select></>}
         <label htmlFor="folder-name">Nazwa folderu</label><input id="folder-name" maxLength={160} onChange={(event) => setFormName(event.target.value)} required value={formName} />
         <label htmlFor="folder-description">Opis</label><textarea id="folder-description" maxLength={4000} onChange={(event) => setFormDescription(event.target.value)} rows={4} value={formDescription} />
         <div className="form-actions"><button className="button button-quiet" onClick={() => setFolderModalOpen(false)} type="button">Anuluj</button><button className="button button-primary" disabled={pending} type="submit">{pending ? "Zapisywanie…" : editingFolderId ? "Zapisz folder" : "Utwórz folder"}</button></div>

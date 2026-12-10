@@ -1,14 +1,14 @@
 # MachineCore — project workspace
 
-Stage 3 implementation guide for v2.0. Project Workspace owns projects, project memberships, folders, tasks and shared map positions. It depends on Accounts & Organizations for the active organization context, membership and role decisions, and the narrow audit interface. It does not import identity provider state or accept organization ownership from the browser.
+Project Workspace implementation guide for v2.0, amended by ADR-0007. Project Workspace owns projects, project memberships, recursive folders, tasks and shared map positions. It depends on Accounts & Organizations for the active organization context, membership and role decisions, and the narrow audit interface. It does not import identity provider state or accept organization ownership from the browser.
 
 ## Data and invariants
 
 - Every project, project membership, folder, task and map position carries its organization ID.
-- A project belongs to one organization. Folder and task writes are created from server-loaded parents in that organization.
+- A project belongs to one organization. Folder and task writes are created from server-loaded parents in that organization. A folder parent must belong to the same project and organization; ancestry cannot contain cycles.
 - A project plus all initial folders and initial map positions is one PostgreSQL transaction. Any invalid folder rolls back the full creation.
-- Folders are one level deep. Their order is a project-scoped sequence and can be changed as one atomic request.
-- A folder archive hides its map node and excludes its active tasks from project progress. Its records and positions remain recoverable.
+- Folders can be nested to any depth. Their order is a project-scoped sequence and can be changed as one atomic request.
+- Archiving a folder archives its descendant subtree, hides all its map nodes and excludes their active tasks from project progress. Records and positions remain recoverable; restoring the subtree root restores its descendants.
 - An active task has a completion state and can be archived/restored. Only non-archived tasks in non-archived folders contribute to progress. An empty folder reports 0%.
 - Project progress is the completed active task count divided by all active tasks across active folders. It is not the mean of folder percentages and is never independently editable.
 - Map node IDs are checked against the selected project. The browser may move node positions but cannot create arbitrary edges or point a node at a foreign folder.
@@ -29,7 +29,7 @@ Stage 3 implementation guide for v2.0. Project Workspace owns projects, project 
 - `GET/POST /api/v1/projects/` — list and create.
 - `GET/PATCH /api/v1/projects/{id}/` — project details and metadata.
 - `POST /api/v1/projects/{id}/archive/` — archive/restore with `{ "archived": true|false }`.
-- `GET/POST /api/v1/projects/{id}/folders/`; `POST /api/v1/projects/{id}/folders/reorder/`.
+- `GET/POST /api/v1/projects/{id}/folders/`; folder creation accepts optional `parent_folder_id`; `POST /api/v1/projects/{id}/folders/reorder/`.
 - `GET/PATCH /api/v1/projects/folders/{id}/`; `POST /api/v1/projects/folders/{id}/archive/`.
 - `GET/POST /api/v1/projects/folders/{id}/tasks/`; `GET/PATCH/DELETE /api/v1/projects/tasks/{id}/`.
 - `POST /api/v1/projects/tasks/{id}/complete/` and `/archive/`.
@@ -38,7 +38,7 @@ Stage 3 implementation guide for v2.0. Project Workspace owns projects, project 
 
 ## Failure modes and recovery
 
-Database validation or transaction failure leaves no partial project/folder/map state. Requests that select a project, folder, task or map node outside the active organization/project fail without revealing that record. Invalid map coordinates, duplicate nodes, stale project membership, archived-parent writes and incomplete reorder lists fail validation or authorization without a partial update. Map positions remain in PostgreSQL and are reloaded on each page visit; a browser refresh does not reset the shared layout.
+Database validation or transaction failure leaves no partial project/folder/map state. Requests that select a project, folder, task or map node outside the active organization/project fail without revealing that record. Invalid or cross-project folder parents, cyclic ancestry, invalid map coordinates, duplicate nodes, stale project membership, archived-parent writes and incomplete reorder lists fail validation or authorization without a partial update. Map positions remain in PostgreSQL and are reloaded on each page visit; a browser refresh does not reset the shared layout.
 
 ## Acceptance evidence
 

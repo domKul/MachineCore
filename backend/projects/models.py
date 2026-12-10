@@ -57,6 +57,9 @@ class Folder(models.Model):
         "organizations.Organization", on_delete=models.PROTECT, related_name="folders"
     )
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="folders")
+    parent_folder = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.CASCADE, related_name="child_folders"
+    )
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     sort_order = models.PositiveIntegerField(default=0)
