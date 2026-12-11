@@ -1,6 +1,6 @@
 # MachineCore — deployment architecture for v2.0
 
-Status: target plan, not a production configuration. Host, domain, resource size, secrets and recovery objectives require operator decisions. Local `docker-compose.yml` is development only.
+Status: production Compose configuration is provided for the authorized clean VPS deployment. Local `docker-compose.yml` remains development only. This initial release uses HTTPS directly on the VPS IP; a domain can replace the IP in `Caddyfile` and the Django origin settings later.
 
 ## Repository and CI/CD
 
@@ -14,7 +14,7 @@ Status: target plan, not a production configuration. Host, domain, resource size
 
 Development runs PostgreSQL, Django `runserver` and Next.js through Compose with application ports bound to loopback. Keep the database private to the Compose network. No production service or remote deployment is configured by default.
 
-Production target on a Linux VPS:
+Production topology on a Linux VPS:
 
 - Caddy public edge for TLS, HTTPS redirect, request/upload limits and routing.
 - Next.js frontend and Django/Gunicorn API on a private Docker network.
@@ -22,15 +22,17 @@ Production target on a Linux VPS:
 - Private persistent file volume mounted only where needed.
 - Optional Redis and one bounded worker only for manual AI jobs if synchronous API processing is not sufficient. No Celery Beat, scheduled refresh or always-running browser service.
 
+Use `docker-compose.prod.yml` with `Caddyfile` and a root-owned `.env.production` (`chmod 600`). The production Compose file only publishes Caddy's HTTP/HTTPS ports; PostgreSQL and Django stay on the private Docker network. Caddy uses Let's Encrypt's `shortlived` ACME profile for the bare IPv4 address, so it must remain online and able to renew certificates frequently. Configure the VPS provider firewall and host firewall to allow TCP 22, 80 and 443 (and UDP 443 for HTTP/3). Build the frontend with `INTERNAL_API_URL=http://backend:8000`; Next.js stores rewrites during build.
+
 Use separate dev/prod configuration, health checks, resource bounds, structured logs with redaction, and secrets from environment/secret storage. Expose only required HTTP/HTTPS ports; never expose PostgreSQL or Redis to the public internet. Run migrations once as an explicit release action after backup and compatibility review, not at every web container start. Use expand/contract migrations when two application versions may overlap.
 
 For a clean installation, apply migrations and explicitly run `python manage.py bootstrap_admin` with `MACHINECORE_ADMIN_EMAIL` and a strong `MACHINECORE_ADMIN_PASSWORD` supplied through the VPS secret store or a restricted environment file. The command creates only the first platform administrator and requires a password change at first login. Do not put these credentials in Git, command history, or deployment logs. After first login, the administrator can create organizations and provision users with temporary passwords; each provisioned user must replace the initial password before using any other API.
 
 ## Release runbook
 
-1. Confirm required CI checks pass on the exact approved commit.
+1. Confirm required CI checks pass on the exact approved commit. For the first clean deployment, review the exact task branch and use its immutable commit SHA.
 2. Review migration plan, lock/backfill impact and rollback/forward-fix path.
-3. Verify current database and file backups and identify immutable images.
+3. Verify current database and file backups and identify immutable images. Before the first schema migration, create an empty-database backup; configure and verify an off-VPS encrypted backup destination before customer data is entered.
 4. Deploy compatible app images, run the one-off migration, inspect output and health checks.
 5. Smoke-check login, organization scope and critical read paths; observe errors, disk and resource usage.
 6. Roll back application images only when schema remains backward compatible. For incompatible or irreversible data changes, stop and use the approved restore/forward-fix plan.
