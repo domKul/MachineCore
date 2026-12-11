@@ -1,6 +1,6 @@
 # MachineCore — deployment architecture for v2.0
 
-Status: production Compose configuration is provided for the authorized clean VPS deployment. Local `docker-compose.yml` remains development only. This initial release uses HTTPS directly on the VPS IP; a domain can replace the IP in `Caddyfile` and the Django origin settings later.
+Status: production Compose configuration is provided for the authorized clean VPS deployment. Local `docker-compose.yml` remains development only. Until an owned domain is configured, this deployment uses `185-170-198-164.sslip.io`, a temporary public DNS name that resolves to the VPS IP. Replace it in `Caddyfile` and the Django origin settings once the operator chooses a domain.
 
 ## Repository and CI/CD
 
@@ -22,7 +22,7 @@ Production topology on a Linux VPS:
 - Private persistent file volume mounted only where needed.
 - Optional Redis and one bounded worker only for manual AI jobs if synchronous API processing is not sufficient. No Celery Beat, scheduled refresh or always-running browser service.
 
-Use `docker-compose.prod.yml` with `Caddyfile` and a root-owned `.env.production` (`chmod 600`). The production Compose file only publishes Caddy's HTTP/HTTPS ports; PostgreSQL and Django stay on the private Docker network. Caddy uses Let's Encrypt's `shortlived` ACME profile for the bare IPv4 address, so it must remain online and able to renew certificates frequently. Configure the VPS provider firewall and host firewall to allow TCP 22, 80 and 443 (and UDP 443 for HTTP/3). Build the frontend with `INTERNAL_API_URL=http://backend:8000`; Next.js stores rewrites during build.
+Use `docker-compose.prod.yml` with `Caddyfile` and a root-owned `.env.production` (`chmod 600`). The production Compose file only publishes Caddy's HTTP/HTTPS ports; PostgreSQL and Django stay on the private Docker network. Caddy obtains and renews the HTTPS certificate for the temporary DNS hostname. Configure the VPS provider firewall and host firewall to allow TCP 22, 80 and 443 (and UDP 443 for HTTP/3). Build the frontend with `INTERNAL_API_URL=http://backend:8000`; Next.js stores rewrites during build.
 
 Use separate dev/prod configuration, health checks, resource bounds, structured logs with redaction, and secrets from environment/secret storage. Expose only required HTTP/HTTPS ports; never expose PostgreSQL or Redis to the public internet. Run migrations once as an explicit release action after backup and compatibility review, not at every web container start. Use expand/contract migrations when two application versions may overlap.
 

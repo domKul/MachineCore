@@ -1,13 +1,4 @@
-{
-	debug
-}
-
-https://185.170.198.164 {
-	tls {
-		issuer acme {
-			profile shortlived
-		}
-	}
+185-170-198-164.sslip.io {
 	encode zstd gzip
 	request_body {
 		max_size 110MB

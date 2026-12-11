@@ -26,9 +26,9 @@ services:
       - .env.production
     environment:
       POSTGRES_HOST: db
-      DJANGO_ALLOWED_HOSTS: "185.170.198.164,backend,localhost,127.0.0.1"
-      DJANGO_CSRF_TRUSTED_ORIGINS: "https://185.170.198.164"
-      FRONTEND_BASE_URL: "https://185.170.198.164"
+      DJANGO_ALLOWED_HOSTS: "185-170-198-164.sslip.io,backend,localhost,127.0.0.1"
+      DJANGO_CSRF_TRUSTED_ORIGINS: "https://185-170-198-164.sslip.io"
+      FRONTEND_BASE_URL: "https://185-170-198-164.sslip.io"
       FILE_STORAGE_ROOT: /var/lib/machinecore/files
     volumes:
       - file_data:/var/lib/machinecore/files
