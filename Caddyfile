@@ -1,3 +1,7 @@
+{
+	debug
+}
+
 https://185.170.198.164 {
 	tls {
 		issuer acme {
