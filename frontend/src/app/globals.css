@@ -474,6 +474,13 @@ td { color: #d9e0ea; }
 .map-folder-node { border-color: var(--folder-accent, #5279b9); background: color-mix(in srgb, var(--folder-accent, #5279b9) 17%, #1c2633); }
 .map-folder-node:hover { border-color: var(--folder-accent, #86adff); box-shadow: 0 14px 30px rgb(0 0 0 / 35%); }
 .map-folder-node.is-complete { border-color: var(--folder-accent, #439879); background: color-mix(in srgb, var(--folder-accent, #439879) 21%, #1c2633); }
+.map-node-task-list { display: grid; gap: 7px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / 12%); max-height: 220px; overflow-y: auto; }
+.map-node-task-list label { display: flex; align-items: flex-start; gap: 8px; color: #d3dce8; font-size: 12px; line-height: 1.4; cursor: pointer; }
+.map-node-task-list label.is-complete span { color: #8fa99e; text-decoration: line-through; }
+.map-node-task-list input { flex: 0 0 auto; width: 14px; min-height: 14px; margin: 1px 0 0; accent-color: #55c99e; }
+.archived-folder-list { display: grid; gap: 8px; margin-top: 18px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
+.archived-folder-list h3, .archived-folder-list p { margin: 0; }
+.archived-folder-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .map-node-kicker { color: #a9c5ff; }
 .map-project-node .map-node-kicker { color: #a9c5e8; letter-spacing: .22em; }
 .map-node-progress { color: #83aaff; }

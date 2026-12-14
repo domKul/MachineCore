@@ -266,6 +266,10 @@ def test_progress_is_weighted_by_active_tasks_and_archived_folders_are_excluded(
     folder_payloads = {folder["id"]: folder for folder in body["folders"]}
     assert folder_payloads[str(empty.id)]["progress_percent"] == 0
     assert folder_payloads[str(empty.id)]["tasks_total"] == 0
+    assert [task["title"] for task in folder_payloads[str(small.id)]["tasks"]] == [
+        "Jedno zadanie"
+    ]
+    assert len(folder_payloads[str(large.id)]["tasks"]) == 9
 
     archive = client.post(
         f"/api/v1/projects/folders/{large.id}/archive/",

@@ -26,6 +26,7 @@ import { FOLDER_COLORS, FolderColorPicker } from "@/components/folder-color-pick
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 
 type Progress = { progress_percent: number; tasks_completed: number; tasks_total: number };
+type MapTask = { id: string; title: string; is_completed: boolean; is_archived: boolean };
 type Folder = {
   id: string;
   project_id: string;
@@ -35,7 +36,9 @@ type Folder = {
   sort_order: number;
   is_archived: boolean;
   parent_folder_id: string | null;
+  tasks: MapTask[];
 } & Progress;
+type ArchivedFolder = { id: string; name: string; parent_folder_id: string | null; is_archived: boolean };
 type SavedPosition = { node_kind: "project" | "folder"; node_id: string; x: number; y: number };
 type Project = { id: string; name: string; description: string; is_archived: boolean };
 type Permissions = { manage_project: boolean; edit_content: boolean; manage_members: boolean };
@@ -58,10 +61,14 @@ type FolderNodeData = {
   description: string;
   color: string;
   progress: Progress;
+  tasks: MapTask[];
   onOpen: () => void;
   onAddChild: () => void;
   canAddChild: boolean;
   editMode: boolean;
+  expanded: boolean;
+  editable: boolean;
+  onToggleTask: (task: MapTask) => void;
 };
 type FlowNode = Node<ProjectNodeData | FolderNodeData, "project" | "folder">;
 
@@ -110,6 +117,12 @@ const FolderNode = memo(function FolderNode({ data, selected }: NodeProps<FlowNo
       <span className="map-node-progress">{data.progress.progress_percent}% · {status}</span>
       <span className="map-node-tasks">{data.progress.tasks_completed}/{data.progress.tasks_total} zadań</span>
       <span className="map-node-progress-track"><span style={{ width: `${data.progress.progress_percent}%` }} /></span>
+      {data.expanded && data.tasks.length > 0 && <div className="map-node-task-list" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
+        {data.tasks.map((task) => <label className={task.is_completed ? "is-complete" : ""} key={task.id}>
+          <input aria-label={`${task.is_completed ? "Odhacz" : "Oznacz jako ukończone"}: ${task.title}`} checked={task.is_completed} disabled={!data.editable} onChange={() => data.onToggleTask(task)} type="checkbox" />
+          <span>{task.title}</span>
+        </label>)}
+      </div>}
       {data.editMode && <NodeToolbar isVisible={selected} position={Position.Top}>
         <div className="map-node-toolbar"><button className="button button-quiet" onClick={data.onOpen} type="button">Otwórz folder</button>{data.canAddChild && <button className="button button-primary" onClick={data.onAddChild} type="button">+ Podfolder</button>}</div>
       </NodeToolbar>}
@@ -142,6 +155,7 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
   onSelectFolder,
   onOpenFolder,
   onAddChild,
+  onToggleTask,
   onNodeDragStop,
 }: {
   workspace: Workspace;
@@ -150,6 +164,7 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
   onSelectFolder: (folderId: string | null) => void;
   onOpenFolder: (folderId: string) => void;
   onAddChild: (parentId: string | null) => void;
+  onToggleTask: (folderId: string, task: MapTask) => void;
   onNodeDragStop: (event: unknown, node: FlowNode, allNodes: FlowNode[]) => void;
 }) {
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>([]);
@@ -186,16 +201,20 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
           description: folder.description,
           color: folder.color,
           progress: folder,
+          tasks: folder.tasks,
           onOpen: () => onOpenFolder(folder.id),
           onAddChild: () => onAddChild(folder.id),
           canAddChild: workspace.permissions.manage_project,
           editMode: false,
+          expanded: selectedFolderId === folder.id,
+          editable: workspace.permissions.edit_content,
+          onToggleTask: (task) => onToggleTask(folder.id, task),
         },
         draggable: workspace.permissions.edit_content,
       });
     });
     setNodes(nextNodes);
-  }, [onAddChild, onOpenFolder, positions, setNodes, workspace]);
+  }, [onAddChild, onOpenFolder, onToggleTask, positions, selectedFolderId, setNodes, workspace]);
 
   useEffect(() => {
     setNodes((current) => current.map((node) => {
@@ -229,9 +248,9 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
   }), [positions, workspace.folders, workspace.project.id]);
 
   const handleNodeClick = useCallback((_event: unknown, node: FlowNode) => {
-    if (node.type === "folder" && !editMode) onOpenFolder(node.id);
-    else onSelectFolder(node.type === "folder" ? node.id : null);
-  }, [editMode, onOpenFolder, onSelectFolder]);
+    if (node.type === "folder") onSelectFolder(selectedFolderId === node.id ? null : node.id);
+    else onSelectFolder(null);
+  }, [onSelectFolder, selectedFolderId]);
 
   return (
     <ReactFlow<FlowNode>
@@ -288,6 +307,8 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
   const [formDescription, setFormDescription] = useState("");
   const [parentFolderId, setParentFolderId] = useState<string | null>(null);
   const [formColor, setFormColor] = useState(FOLDER_COLORS[0].value);
+  const [showArchivedFolders, setShowArchivedFolders] = useState(false);
+  const [archivedFolders, setArchivedFolders] = useState<ArchivedFolder[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -323,6 +344,83 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
   }, [projectId, router]);
 
   const selectFolder = useCallback((folderId: string | null) => setSelectedFolderId(folderId), []);
+
+  const toggleMapTask = useCallback(async (folderId: string, task: MapTask) => {
+    if (!workspace?.permissions.edit_content || pending) return;
+    setPending(true);
+    setError("");
+    try {
+      await apiRequest(`/api/v1/projects/tasks/${task.id}/complete/`, {
+        method: "POST",
+        body: JSON.stringify({ completed: !task.is_completed }),
+      });
+      await load();
+      setSelectedFolderId(folderId);
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    } finally {
+      setPending(false);
+    }
+  }, [load, pending, workspace?.permissions.edit_content]);
+
+  async function archiveFolder(folder: Folder) {
+    if (!workspace?.permissions.manage_project) return;
+    if (!window.confirm(`Zarchiwizować teczkę „${folder.name}” wraz z podteczkami? Dane pozostaną możliwe do przywrócenia.`)) return;
+    setPending(true);
+    setError("");
+    try {
+      await apiRequest(`/api/v1/projects/folders/${folder.id}/archive/`, {
+        method: "POST",
+        body: JSON.stringify({ archived: true }),
+      });
+      setSelectedFolderId(null);
+      await load();
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function restoreFolder(folder: ArchivedFolder) {
+    setPending(true);
+    setError("");
+    try {
+      await apiRequest(`/api/v1/projects/folders/${folder.id}/archive/`, {
+        method: "POST",
+        body: JSON.stringify({ archived: false }),
+      });
+      await load();
+      const result = await apiRequest<{ folders: ArchivedFolder[] }>(
+        `/api/v1/projects/${projectId}/folders/?include_archived=true`,
+      );
+      setArchivedFolders(result.folders.filter((item) => item.is_archived));
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function toggleArchivedFolders() {
+    if (showArchivedFolders) {
+      setShowArchivedFolders(false);
+      return;
+    }
+    setPending(true);
+    setError("");
+    try {
+      const result = await apiRequest<{ folders: ArchivedFolder[] }>(
+        `/api/v1/projects/${projectId}/folders/?include_archived=true`,
+      );
+      setArchivedFolders(result.folders.filter((item) => item.is_archived));
+      setShowArchivedFolders(true);
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    } finally {
+      setPending(false);
+    }
+  }
 
   const savePositions = useCallback(async (_event: unknown, _node: FlowNode, allNodes: FlowNode[]) => {
     if (!workspace?.permissions.edit_content) return;
@@ -449,6 +547,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
             onSelectFolder={selectFolder}
             onOpenFolder={openFolder}
             onAddChild={openFolderCreate}
+            onToggleTask={toggleMapTask}
             onNodeDragStop={savePositions}
           />
           {workspace.folders.length === 0 && (
@@ -458,9 +557,9 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
             </div>
           )}
         </section>
-        {selectedFolderId && <div className="map-selection-actions"><span>Wybrano: {workspace.folders.find((folder) => folder.id === selectedFolderId)?.name}</span><button className="button button-quiet" onClick={() => setSelectedFolderId(null)} type="button">Wyczyść wybór</button><button className="button button-secondary" onClick={() => openFolder(selectedFolderId)} type="button">Otwórz folder</button></div>}
+        {selectedFolderId && workspace.folders.find((folder) => folder.id === selectedFolderId) && <div className="map-selection-actions"><span>Wybrano: {workspace.folders.find((folder) => folder.id === selectedFolderId)?.name}</span><button className="button button-quiet" onClick={() => setSelectedFolderId(null)} type="button">Zwiń zadania</button><button className="button button-secondary" onClick={() => openFolder(selectedFolderId)} type="button">Otwórz folder</button>{workspace.permissions.manage_project && <button className="button button-quiet" disabled={pending} onClick={() => void archiveFolder(workspace.folders.find((folder) => folder.id === selectedFolderId)!)} type="button">Archiwizuj teczkę</button>}</div>}
         <section className="project-folder-strip" aria-label="Foldery projektu">
-          <div className="section-heading"><h2>Foldery</h2><span>{workspace.folders.length}</span></div>
+          <div className="section-heading"><h2>Foldery</h2><span>{workspace.folders.length}</span>{workspace.permissions.manage_project && <button className="button button-quiet" disabled={pending} onClick={() => void toggleArchivedFolders()} type="button">{showArchivedFolders ? "Ukryj archiwalne" : "Pokaż archiwalne"}</button>}</div>
           {workspace.folders.length ? (
             <div className="folder-card-grid">
               {workspace.folders.map((folder, index) => (
@@ -484,6 +583,10 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
           ) : (
             <div className="empty-card compact-empty"><p>Ten projekt nie ma jeszcze folderów.</p></div>
           )}
+          {showArchivedFolders && <div className="archived-folder-list" aria-label="Zarchiwizowane teczki">
+            <h3>Zarchiwizowane teczki</h3>
+            {archivedFolders.length ? archivedFolders.filter((folder) => !archivedFolders.some((parent) => parent.id === folder.parent_folder_id)).map((folder) => <div className="archived-folder-row" key={folder.id}><span>{folder.name}</span><button className="button button-quiet" disabled={pending} onClick={() => void restoreFolder(folder)} type="button">Przywróć teczkę</button></div>) : <p>Brak zarchiwizowanych teczek.</p>}
+          </div>}
         </section>
       </main>
       {projectModalOpen && <Modal title="Edytuj projekt" onClose={() => setProjectModalOpen(false)}><form className="form-stack" onSubmit={saveProject}>

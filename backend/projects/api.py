@@ -94,6 +94,11 @@ def _project_payload(project: Project, context) -> dict:
             "sort_order", "created_at", "id"
         )
     )
+    tasks_by_folder = {}
+    for task in Task.objects.filter(
+        project=project, folder__in=folders, is_archived=False
+    ).order_by("created_at", "id"):
+        tasks_by_folder.setdefault(task.folder_id, []).append(TaskSerializer(task).data)
     positions = list(
         MapNodePosition.objects.filter(project=project).filter(
             Q(node_kind=MapNodePosition.NodeKind.PROJECT, node_id=project.id)
@@ -103,7 +108,12 @@ def _project_payload(project: Project, context) -> dict:
     return {
         "project": ProjectSummarySerializer(project).data,
         "folders": [
-            {**FolderSerializer(folder).data, **folder_progress(folder)} for folder in folders
+            {
+                **FolderSerializer(folder).data,
+                **folder_progress(folder),
+                "tasks": tasks_by_folder.get(folder.id, []),
+            }
+            for folder in folders
         ],
         "progress": project_progress(project),
         "map_positions": [
