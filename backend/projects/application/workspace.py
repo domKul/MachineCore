@@ -3,6 +3,7 @@ from uuid import UUID
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models.functions import Lower, Trim
 from django.utils import timezone
 
 from organizations.application.access import OrganizationContext
@@ -26,6 +27,16 @@ def _validated_name(value: str, *, field: str, maximum: int) -> str:
     if len(normalized) > maximum:
         raise ValidationError({field: f"Wpisz maksymalnie {maximum} znaków."})
     return normalized
+
+
+def _ensure_unique_folder_name(*, project: Project, name: str, exclude_id=None) -> None:
+    matches = Folder.objects.filter(project=project).annotate(
+        normalized_name=Lower(Trim("name"))
+    ).filter(normalized_name=name.strip().lower())
+    if exclude_id is not None:
+        matches = matches.exclude(id=exclude_id)
+    if matches.exists():
+        raise ValidationError({"name": "Teczka o tej nazwie już istnieje w tym projekcie."})
 
 
 def _radial_position(index: int) -> tuple[float, float]:
@@ -103,11 +114,13 @@ def create_project_with_folders(
         parent = folders_by_key.get(parent_key) if parent_key is not None else None
         if parent_key is not None and parent is None:
             raise ValidationError({"folders": "Nie znaleziono wcześniejszego folderu nadrzędnego."})
+        validated_name = _validated_name(values["name"], field="folders", maximum=200)
+        _ensure_unique_folder_name(project=project, name=validated_name)
         folder = Folder.objects.create(
             organization=context.organization,
             project=project,
             parent_folder=parent,
-            name=_validated_name(values["name"], field="folders", maximum=200),
+            name=validated_name,
             description=values.get("description", "").strip(),
             color=values.get("color", Folder.Color.BLUE),
             sort_order=index,
@@ -186,6 +199,7 @@ def create_folder(
     color=Folder.Color.BLUE,
 ):
     require_project_manager(context=context, project=project)
+    Project.objects.select_for_update().get(id=project.id)
     if parent_folder is not None and (
         parent_folder.project_id != project.id
         or parent_folder.organization_id != project.organization_id
@@ -198,11 +212,13 @@ def create_folder(
         .values_list("sort_order", flat=True)
         .first()
     )
+    validated_name = _validated_name(name, field="name", maximum=200)
+    _ensure_unique_folder_name(project=project, name=validated_name)
     folder = Folder.objects.create(
         organization=project.organization,
         project=project,
         parent_folder=parent_folder,
-        name=_validated_name(name, field="name", maximum=200),
+        name=validated_name,
         description=description.strip(),
         color=color,
         sort_order=(max_order + 1) if max_order is not None else 0,
@@ -248,9 +264,14 @@ def update_folder(
     *, context: OrganizationContext, folder: Folder, name=None, description=None, color=None
 ):
     require_project_manager(context=context, project=folder.project)
+    Project.objects.select_for_update().get(id=folder.project_id)
     changes = []
     if name is not None:
-        folder.name = _validated_name(name, field="name", maximum=200)
+        validated_name = _validated_name(name, field="name", maximum=200)
+        _ensure_unique_folder_name(
+            project=folder.project, name=validated_name, exclude_id=folder.id
+        )
+        folder.name = validated_name
         changes.append("name")
     if description is not None:
         folder.description = description.strip()

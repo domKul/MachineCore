@@ -141,6 +141,48 @@ def test_folder_colors_are_saved_and_limited_to_the_palette(owner_workspace):
 
 
 @pytest.mark.django_db
+def test_folder_names_are_unique_case_insensitively_across_project_tree(owner_workspace):
+    owner, organization = owner_workspace
+    client = authenticated_client(owner, organization)
+    project_response = create_project(
+        client,
+        folders=[
+            {"key": 1, "name": "Mechanika"},
+            {"key": 2, "parent_key": 1, "name": "Napęd"},
+        ],
+    )
+    project_id = project_response.json()["project"]["id"]
+    root = Project.objects.get(pk=project_id).folders.get(name="Mechanika")
+    child = Project.objects.get(pk=project_id).folders.get(name="Napęd")
+
+    duplicate_create = client.post(
+        f"/api/v1/projects/{project_id}/folders/",
+        {"name": " mechanika "},
+        format="json",
+    )
+    duplicate_update = client.patch(
+        f"/api/v1/projects/folders/{child.id}/",
+        {"name": "MECHANIKA"},
+        format="json",
+    )
+    duplicate_initial = create_project(
+        client,
+        name="Projekt z duplikatem",
+        folders=[{"key": 1, "name": "Teczka"}, {"key": 2, "parent_key": 1, "name": "teczka"}],
+    )
+    same_name_other_project = create_project(
+        client, name="Inny projekt", folders=[{"name": "Mechanika"}]
+    )
+
+    assert duplicate_create.status_code == 400
+    assert duplicate_update.status_code == 400
+    assert duplicate_initial.status_code == 400
+    assert not Project.objects.filter(name="Projekt z duplikatem").exists()
+    assert same_name_other_project.status_code == 201
+    assert root.name == "Mechanika"
+
+
+@pytest.mark.django_db
 def test_folder_creation_scopes_parent_and_archives_descendants(owner_workspace):
     owner, organization = owner_workspace
     client = authenticated_client(owner, organization)

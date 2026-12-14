@@ -3,6 +3,7 @@ import uuid
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.functions import Lower, Trim
 from django.utils import timezone
 
 
@@ -82,6 +83,11 @@ class Folder(models.Model):
     class Meta:
         ordering = ["sort_order", "created_at", "id"]
         indexes = [models.Index(fields=["organization", "project", "is_archived", "sort_order"])]
+        constraints = [
+            models.UniqueConstraint(
+                Lower(Trim("name")), "project", name="uniq_project_folder_name_ci"
+            )
+        ]
 
     def __str__(self) -> str:
         return f"{self.project.name} / {self.name}"
