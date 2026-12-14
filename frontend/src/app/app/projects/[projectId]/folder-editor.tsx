@@ -6,6 +6,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { AppNav, type AppUser } from "@/app/app-nav";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { notifyProjectTreeChanged } from "@/lib/project-tree-events";
 import { FOLDER_COLORS, FolderColorPicker } from "@/components/folder-color-picker";
 
 type FolderDetails = {
@@ -68,6 +69,7 @@ export default function FolderEditor({ projectId, folderId }: { projectId: strin
         method: folderId ? "PATCH" : "POST",
         body: JSON.stringify({ name, description, color }),
       });
+      notifyProjectTreeChanged(projectId);
       router.push(`/app/projects/${projectId}`);
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
@@ -85,6 +87,7 @@ export default function FolderEditor({ projectId, folderId }: { projectId: strin
         method: "POST",
         body: JSON.stringify({ archived }),
       });
+      notifyProjectTreeChanged(projectId);
       router.push(`/app/projects/${projectId}`);
     } catch (requestError) {
       setError(apiErrorMessage(requestError));

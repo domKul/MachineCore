@@ -6,6 +6,7 @@ import { type ChangeEvent, type CSSProperties, type FormEvent, useCallback, useE
 
 import { AppNav, type AppUser } from "@/app/app-nav";
 import { apiErrorMessage, apiRequest, apiUpload } from "@/lib/api";
+import { notifyProjectTreeChanged } from "@/lib/project-tree-events";
 import { Modal } from "@/components/modal";
 import { FOLDER_COLORS, FolderColorPicker } from "@/components/folder-color-picker";
 import FolderFiles from "./folder-files";
@@ -165,6 +166,7 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
     event.preventDefault(); setPending(true); setError("");
     try {
       await apiRequest(`/api/v1/projects/folders/${folderId}/`, { method: "PATCH", body: JSON.stringify({ name: folderName, description: folderDescription, color: folderColor }) });
+      notifyProjectTreeChanged(projectId);
       setEditingFolder(false); await load();
     } catch (requestError) { setError(apiErrorMessage(requestError)); }
     finally { setPending(false); }

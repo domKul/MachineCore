@@ -24,6 +24,7 @@ import { AppNav, type AppUser } from "@/app/app-nav";
 import { Modal } from "@/components/modal";
 import { FOLDER_COLORS, FolderColorPicker } from "@/components/folder-color-picker";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { notifyProjectTreeChanged } from "@/lib/project-tree-events";
 
 type Progress = { progress_percent: number; tasks_completed: number; tasks_total: number };
 type MapTask = { id: string; title: string; is_completed: boolean; is_archived: boolean };
@@ -373,6 +374,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
         method: "POST",
         body: JSON.stringify({ archived: true }),
       });
+      notifyProjectTreeChanged(projectId);
       setSelectedFolderId(null);
       await load();
     } catch (requestError) {
@@ -390,6 +392,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
         method: "POST",
         body: JSON.stringify({ archived: false }),
       });
+      notifyProjectTreeChanged(projectId);
       await load();
       const result = await apiRequest<{ folders: ArchivedFolder[] }>(
         `/api/v1/projects/${projectId}/folders/?include_archived=true`,
@@ -501,6 +504,7 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
     try {
       const path = editingFolderId ? `/api/v1/projects/folders/${editingFolderId}/` : `/api/v1/projects/${projectId}/folders/`;
       await apiRequest(path, { method: editingFolderId ? "PATCH" : "POST", body: JSON.stringify({ name: formName, description: formDescription, color: formColor, ...(!editingFolderId ? { parent_folder_id: parentFolderId } : {}) }) });
+      notifyProjectTreeChanged(projectId);
       setFolderModalOpen(false); setEditingFolderId(null); await load();
     } catch (requestError) { setError(apiErrorMessage(requestError)); }
     finally { setPending(false); }

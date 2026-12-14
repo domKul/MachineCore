@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { BrandMark } from "@/components/brand-mark";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { PROJECT_TREE_REFRESH_EVENT } from "@/lib/project-tree-events";
 import { ProjectCreateModal } from "@/app/app/projects/project-create-modal";
 
 export type AppUser = {
@@ -87,6 +88,8 @@ export function AppNav({ user }: { user: AppUser }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [error, setError] = useState("");
+  const projectFoldersRef = useRef<Record<string, Folder[]>>({});
+  const folderRequestVersions = useRef<Record<string, number>>({});
   const activeOrganization = organizations.find((organization) => organization.id === activeOrganizationId);
   const canCreateProject = ["owner", "admin", "project_manager"].includes(activeOrganization?.role ?? "");
 
@@ -130,18 +133,36 @@ export function AppNav({ user }: { user: AppUser }) {
     };
   }, [pathname]);
 
-  const loadFolders = useCallback(async (projectId: string) => {
-    if (projectFolders[projectId] || loadingFolders[projectId]) return;
+  const loadFolders = useCallback(async (projectId: string, force = false) => {
+    if (!force && projectFoldersRef.current[projectId]) return;
+    const requestVersion = (folderRequestVersions.current[projectId] ?? 0) + 1;
+    folderRequestVersions.current[projectId] = requestVersion;
     setLoadingFolders((current) => ({ ...current, [projectId]: true }));
     try {
       const result = await apiRequest<{ folders: Folder[] }>(`/api/v1/projects/${projectId}/`);
-      setProjectFolders((current) => ({ ...current, [projectId]: result.folders }));
+      if (folderRequestVersions.current[projectId] === requestVersion) {
+        projectFoldersRef.current[projectId] = result.folders;
+        setProjectFolders((current) => ({ ...current, [projectId]: result.folders }));
+      }
     } catch (requestError) {
-      setError(apiErrorMessage(requestError));
+      if (folderRequestVersions.current[projectId] === requestVersion) {
+        setError(apiErrorMessage(requestError));
+      }
     } finally {
-      setLoadingFolders((current) => ({ ...current, [projectId]: false }));
+      if (folderRequestVersions.current[projectId] === requestVersion) {
+        setLoadingFolders((current) => ({ ...current, [projectId]: false }));
+      }
     }
-  }, [loadingFolders, projectFolders]);
+  }, []);
+
+  useEffect(() => {
+    function refreshProjectTree(event: Event) {
+      const projectId = (event as CustomEvent<{ projectId?: string }>).detail?.projectId;
+      if (projectId) void loadFolders(projectId, true);
+    }
+    window.addEventListener(PROJECT_TREE_REFRESH_EVENT, refreshProjectTree);
+    return () => window.removeEventListener(PROJECT_TREE_REFRESH_EVENT, refreshProjectTree);
+  }, [loadFolders]);
 
   const routeProjectId = useMemo(() => {
     const match = pathname.match(/^\/app\/projects\/([0-9a-f-]{36})(?:\/|$)/i);
@@ -166,7 +187,10 @@ export function AppNav({ user }: { user: AppUser }) {
         body: JSON.stringify({ organization_id: organizationId }),
       });
       setActiveOrganizationId(organizationId);
+      projectFoldersRef.current = {};
+      folderRequestVersions.current = {};
       setProjectFolders({});
+      setLoadingFolders({});
       setExpandedProjects({});
       setExpandedFolders({});
       setMobileOpen(false);
