@@ -37,7 +37,9 @@ def active_project_member(*, organization_id, user_id) -> ProjectMemberOption | 
     )
 
 
-def list_project_member_options(*, organization_id, exclude_user_ids=()) -> list[ProjectMemberOption]:
+def list_project_member_options(
+    *, organization_id, exclude_user_ids=()
+) -> list[ProjectMemberOption]:
     memberships = (
         OrganizationMembership.objects.select_related("user")
         .filter(

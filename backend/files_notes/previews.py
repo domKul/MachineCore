@@ -5,7 +5,6 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
-
 DOCX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 OFFICE_PREVIEW_TYPES = {DOCX_CONTENT_TYPE, XLSX_CONTENT_TYPE}
@@ -181,7 +180,8 @@ def render_office_preview(path: Path, content_type: str, file_name: str) -> str:
     title = html.escape(file_name)
     return (
         "<!doctype html><html lang=\"pl\"><head><meta charset=\"utf-8\">"
-        f"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title}</title>"
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>{title}</title>"
         "<style>body{font:15px/1.6 system-ui,sans-serif;margin:24px;color:#18212b}"
         "h1{font-size:20px;overflow-wrap:anywhere}h2{font-size:16px;margin-top:24px}"
         ".table-wrap{overflow:auto}table{border-collapse:collapse;min-width:100%}"
@@ -194,7 +194,8 @@ def render_office_preview(path: Path, content_type: str, file_name: str) -> str:
 def render_preview_error(file_name: str) -> str:
     title = html.escape(file_name)
     return (
-        "<!doctype html><html lang=\"pl\"><head><meta charset=\"utf-8\"><title>Brak podglądu</title>"
+        "<!doctype html><html lang=\"pl\"><head><meta charset=\"utf-8\">"
+        "<title>Brak podglądu</title>"
         "<style>body{font:15px/1.6 system-ui,sans-serif;margin:24px;color:#18212b}</style>"
         "</head><body><h1>Nie można wyświetlić dokumentu</h1>"
         f"<p>Plik „{title}” jest uszkodzony lub przekracza limity bezpiecznego podglądu.</p>"

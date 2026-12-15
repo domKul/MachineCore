@@ -1,3 +1,6 @@
+import io
+import zipfile
+
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
@@ -37,6 +40,14 @@ def workspace(db, tmp_path):
 
 def png_upload(name="diagram.png", content=b"\x89PNG\r\n\x1a\nlocal-image-content"):
     return SimpleUploadedFile(name, content, content_type="application/octet-stream")
+
+
+def office_upload(name, files):
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for path, content in files.items():
+            archive.writestr(path, content)
+    return SimpleUploadedFile(name, stream.getvalue(), content_type="application/octet-stream")
 
 
 @pytest.mark.django_db
@@ -84,6 +95,70 @@ def test_upload_download_preview_and_delete_are_private_and_retain_bytes(workspa
         assert asset.deleted_at is not None
         assert stored_path.exists()
         assert client.get(f"/api/v1/files/{asset.id}/download/").status_code == 404
+
+
+@pytest.mark.django_db
+def test_docx_and_xlsx_open_as_sandboxed_previews_without_downloading_original(workspace):
+    _user, _organization, _project, folder, _second, client, storage_root = workspace
+    docx = office_upload(
+        "instrukcja.docx",
+        {
+            "word/document.xml": (
+                '<document xmlns="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                "<body><p><r><t>&lt;skrypt&gt;bezpieczny tekst&lt;/skrypt&gt;</t></r></p></body>"
+                "</document>"
+            )
+        },
+    )
+    xlsx = office_upload(
+        "zestawienie.xlsx",
+        {
+            "xl/workbook.xml": (
+                '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+                'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+                '<sheets><sheet name="Arkusz &amp; 1" sheetId="1" r:id="rId1"/>'
+                "</sheets></workbook>"
+            ),
+            "xl/_rels/workbook.xml.rels": (
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="worksheet" Target="worksheets/sheet1.xml"/>'
+                "</Relationships>"
+            ),
+            "xl/sharedStrings.xml": (
+                '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                "<si><t>Opis</t></si></sst>"
+            ),
+            "xl/worksheets/sheet1.xml": (
+                '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                "<sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c>"
+                "<c r=\"B1\"><f>1+2</f><v>3</v></c></row></sheetData></worksheet>"
+            ),
+        },
+    )
+
+    with override_settings(FILE_STORAGE_ROOT=storage_root):
+        docx_asset = client.post(
+            f"/api/v1/folders/{folder.id}/files/", {"file": docx}, format="multipart"
+        ).json()
+        xlsx_asset = client.post(
+            f"/api/v1/folders/{folder.id}/files/", {"file": xlsx}, format="multipart"
+        ).json()
+
+        assert docx_asset["can_preview"] is True
+        assert xlsx_asset["can_preview"] is True
+        docx_preview = client.get(f"/api/v1/files/{docx_asset['id']}/preview/")
+        xlsx_preview = client.get(f"/api/v1/files/{xlsx_asset['id']}/preview/")
+
+        assert docx_preview["Content-Type"].startswith("text/html")
+        assert docx_preview["Content-Disposition"] == "inline"
+        assert docx_preview["Content-Security-Policy"].startswith("sandbox;")
+        assert b"&lt;skrypt&gt;bezpieczny tekst&lt;/skrypt&gt;" in docx_preview.content
+        assert xlsx_preview["Content-Disposition"] == "inline"
+        assert "Arkusz &amp; 1" in xlsx_preview.content.decode()
+        assert "<td>3</td>" in xlsx_preview.content.decode()
+        assert "1+2" not in xlsx_preview.content.decode()
+        download = client.get(f"/api/v1/files/{docx_asset['id']}/download/")
+        assert download["Content-Disposition"].startswith("attachment;")
 
 
 @pytest.mark.django_db
