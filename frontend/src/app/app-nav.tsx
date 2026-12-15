@@ -53,7 +53,7 @@ function SidebarFolders({
   const children = folders.filter((folder) => folder.parent_folder_id === parentId);
   return <>{children.map((folder) => {
     const hasChildren = folders.some((item) => item.parent_folder_id === folder.id);
-    const expanded = expandedFolders[folder.id] ?? true;
+    const expanded = expandedFolders[folder.id] ?? false;
     return <div className="sidebar-folder-branch" key={folder.id}>
       <div className="sidebar-folder-row" style={{ marginLeft: depth * 14 }}>
         {hasChildren ? <button
@@ -293,7 +293,7 @@ export function AppNav({ user }: { user: AppUser }) {
                 {expanded && (
                   <div className="sidebar-folder-list">
                     {loadingFolders[project.id] && <span className="sidebar-loading">Ładowanie folderów…</span>}
-                    {!loadingFolders[project.id] && <SidebarFolders folders={folders} projectId={project.id} pathname={pathname} onSelect={() => setMobileOpen(false)} expandedFolders={expandedFolders} onToggleFolder={(folderId) => setExpandedFolders((current) => ({ ...current, [folderId]: !(current[folderId] ?? true) }))} />}
+                    {!loadingFolders[project.id] && <SidebarFolders folders={folders} projectId={project.id} pathname={pathname} onSelect={() => setMobileOpen(false)} expandedFolders={expandedFolders} onToggleFolder={(folderId) => setExpandedFolders((current) => ({ ...current, [folderId]: !(current[folderId] ?? false) }))} />}
                     {!loadingFolders[project.id] && folders.length === 0 && <span className="sidebar-loading">Brak folderów</span>}
                   </div>
                 )}
