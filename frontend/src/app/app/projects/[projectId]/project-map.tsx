@@ -24,6 +24,7 @@ import { AppNav, type AppUser } from "@/app/app-nav";
 import { Modal } from "@/components/modal";
 import { FOLDER_COLORS, FolderColorPicker } from "@/components/folder-color-picker";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { getConnectionSides, resolveMapPosition } from "@/lib/project-map-layout";
 import { notifyProjectTreeChanged } from "@/lib/project-tree-events";
 
 type Progress = { progress_percent: number; tasks_completed: number; tasks_total: number };
@@ -175,46 +176,55 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
   ), [workspace.map_positions]);
 
   useEffect(() => {
-    const projectPosition = positions.get(`project:${workspace.project.id}`);
-    const nextNodes: FlowNode[] = [{
-      id: workspace.project.id,
-      type: "project",
-      position: { x: projectPosition?.x ?? 0, y: projectPosition?.y ?? 0 },
-      data: { kind: "project", title: workspace.project.name, description: workspace.project.description, progress: workspace.progress },
-      draggable: workspace.permissions.edit_content,
-    }];
-    workspace.folders.forEach((folder, index) => {
-      const position = positions.get(`folder:${folder.id}`);
-      const angle = -Math.PI / 2 + Math.PI * (3 - Math.sqrt(5)) * index;
-      const radius = 360 * Math.sqrt(index + 1);
-      const parentPosition = folder.parent_folder_id ? positions.get(`folder:${folder.parent_folder_id}`) : undefined;
-      nextNodes.push({
-        id: folder.id,
-        type: "folder",
-        position: position
-          ? { x: position.x, y: position.y }
-          : parentPosition
-            ? { x: parentPosition.x + 350, y: parentPosition.y }
-            : { x: radius * Math.cos(angle), y: radius * Math.sin(angle) },
-        data: {
-          kind: "folder",
-          title: folder.name,
-          description: folder.description,
-          color: folder.color,
-          progress: folder,
-          tasks: folder.tasks,
-          onOpen: () => onOpenFolder(folder.id),
-          onAddChild: () => onAddChild(folder.id),
-          canAddChild: workspace.permissions.manage_project,
-          editMode: false,
-          expanded: selectedFolderId === folder.id,
-          editable: workspace.permissions.edit_content,
-          onToggleTask: (task) => onToggleTask(folder.id, task),
-        },
+    setNodes((current) => {
+      const currentPositions = new Map(current.map((node) => [node.id, node.position]));
+      const projectPosition = positions.get(`project:${workspace.project.id}`);
+      const nextNodes: FlowNode[] = [{
+        id: workspace.project.id,
+        type: "project",
+        position: resolveMapPosition(
+          currentPositions.get(workspace.project.id),
+          projectPosition,
+          { x: 0, y: 0 },
+        ),
+        data: { kind: "project", title: workspace.project.name, description: workspace.project.description, progress: workspace.progress },
         draggable: workspace.permissions.edit_content,
+      }];
+      workspace.folders.forEach((folder, index) => {
+        const key = `folder:${folder.id}`;
+        const position = positions.get(key);
+        const angle = -Math.PI / 2 + Math.PI * (3 - Math.sqrt(5)) * index;
+        const radius = 360 * Math.sqrt(index + 1);
+        const parentPosition = folder.parent_folder_id
+          ? currentPositions.get(folder.parent_folder_id) ?? positions.get(`folder:${folder.parent_folder_id}`)
+          : undefined;
+        const fallback = parentPosition
+          ? { x: parentPosition.x + 350, y: parentPosition.y }
+          : { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
+        nextNodes.push({
+          id: folder.id,
+          type: "folder",
+          position: resolveMapPosition(currentPositions.get(folder.id), position, fallback),
+          data: {
+            kind: "folder",
+            title: folder.name,
+            description: folder.description,
+            color: folder.color,
+            progress: folder,
+            tasks: folder.tasks,
+            onOpen: () => onOpenFolder(folder.id),
+            onAddChild: () => onAddChild(folder.id),
+            canAddChild: workspace.permissions.manage_project,
+            editMode: false,
+            expanded: selectedFolderId === folder.id,
+            editable: workspace.permissions.edit_content,
+            onToggleTask: (task) => onToggleTask(folder.id, task),
+          },
+          draggable: workspace.permissions.edit_content,
+        });
       });
+      return nextNodes;
     });
-    setNodes(nextNodes);
   }, [onAddChild, onOpenFolder, onToggleTask, positions, selectedFolderId, setNodes, workspace]);
 
   useEffect(() => {
@@ -226,27 +236,27 @@ const ProjectMapCanvas = memo(function ProjectMapCanvas({
     }));
   }, [editMode, selectedFolderId, setNodes]);
 
-  const edges = useMemo<Edge[]>(() => workspace.folders.map((folder) => {
-    const position = positions.get(`folder:${folder.id}`);
-    const parentId = folder.parent_folder_id ?? workspace.project.id;
-    const sourcePosition = positions.get(`${folder.parent_folder_id ? "folder" : "project"}:${parentId}`);
-    const x = (position?.x ?? 0) - (sourcePosition?.x ?? 0);
-    const y = (position?.y ?? -1) - (sourcePosition?.y ?? 0);
-    const horizontal = Math.abs(x) > Math.abs(y);
-    const sourceSide = horizontal ? (x >= 0 ? "right" : "left") : (y >= 0 ? "bottom" : "top");
-    const targetSide = sourceSide === "right" ? "left" : sourceSide === "left" ? "right" : sourceSide === "bottom" ? "top" : "bottom";
-    return {
-      id: `${workspace.project.id}-${folder.id}`,
-      source: folder.parent_folder_id ?? workspace.project.id,
-      target: folder.id,
-      sourceHandle: `source-${sourceSide}`,
-      targetHandle: `target-${targetSide}`,
-      type: "smoothstep",
-      selectable: false,
-      deletable: false,
-      style: { stroke: folder.color, strokeWidth: 2 },
-    };
-  }), [positions, workspace.folders, workspace.project.id]);
+  const edges = useMemo<Edge[]>(() => {
+    const nodePositions = new Map(nodes.map((node) => [node.id, node.position]));
+    return workspace.folders.map((folder) => {
+      const position = nodePositions.get(folder.id) ?? positions.get(`folder:${folder.id}`);
+      const parentId = folder.parent_folder_id ?? workspace.project.id;
+      const sourcePosition = nodePositions.get(parentId)
+        ?? positions.get(`${folder.parent_folder_id ? "folder" : "project"}:${parentId}`);
+      const { sourceSide, targetSide } = getConnectionSides(sourcePosition, position);
+      return {
+        id: `${workspace.project.id}-${folder.id}`,
+        source: folder.parent_folder_id ?? workspace.project.id,
+        target: folder.id,
+        sourceHandle: `source-${sourceSide}`,
+        targetHandle: `target-${targetSide}`,
+        type: "smoothstep",
+        selectable: false,
+        deletable: false,
+        style: { stroke: folder.color, strokeWidth: 2 },
+      };
+    });
+  }, [nodes, positions, workspace.folders, workspace.project.id]);
 
   const handleNodeClick = useCallback((_event: unknown, node: FlowNode) => {
     if (node.type === "folder") onSelectFolder(selectedFolderId === node.id ? null : node.id);
@@ -427,21 +437,21 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
 
   const savePositions = useCallback(async (_event: unknown, _node: FlowNode, allNodes: FlowNode[]) => {
     if (!workspace?.permissions.edit_content) return;
+    const savedPositions = allNodes.map((node) => ({
+      node_kind: node.type,
+      node_id: node.id,
+      x: node.position.x,
+      y: node.position.y,
+    }));
     setPending(true);
     setMapSaveState("saving");
     setError("");
     try {
       await apiRequest(`/api/v1/projects/${projectId}/map-layout/`, {
         method: "PUT",
-        body: JSON.stringify({
-          positions: allNodes.map((node) => ({
-            node_kind: node.type,
-            node_id: node.id,
-            x: node.position.x,
-            y: node.position.y,
-          })),
-        }),
+        body: JSON.stringify({ positions: savedPositions }),
       });
+      setWorkspace((current) => current ? { ...current, map_positions: savedPositions } : current);
       setMapSaveState("saved");
     } catch (requestError) {
       setMapSaveState("error");
