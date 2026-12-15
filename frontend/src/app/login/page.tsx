@@ -13,6 +13,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [isEnteringApp, setIsEnteringApp] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,6 +24,10 @@ export default function LoginPage() {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        setIsEnteringApp(true);
+        await new Promise((resolve) => window.setTimeout(resolve, 620));
+      }
       router.replace(result.user.must_change_password ? "/app/account" : "/app");
       router.refresh();
     } catch (requestError) {
@@ -33,7 +38,40 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="auth-page auth-login-page">
+    <main className={`auth-page auth-login-page${pending ? " is-authenticating" : ""}${isEnteringApp ? " is-entering" : ""}`}>
+      <div className="auth-login-visual" aria-hidden="true">
+        <div className="auth-login-visual-heading">
+          <p className="auth-login-visual-eyebrow"><span /> WIDOK PROJEKTU</p>
+          <h2>Wszystko, co ważne,<br /><span>w jednym układzie.</span></h2>
+          <p>Mapa łączy teczki, zadania i dokumenty w czytelną całość.</p>
+        </div>
+        <div className="auth-login-map">
+          <svg className="auth-login-map-links" viewBox="0 0 640 420" preserveAspectRatio="none">
+            <path className="auth-map-link" d="M320 198 C260 143 205 91 120 62" />
+            <path className="auth-map-link auth-map-link-blue" d="M320 198 C380 143 435 91 520 62" />
+            <path className="auth-map-link auth-map-link-blue" d="M320 222 C255 278 200 330 120 358" />
+            <path className="auth-map-link" d="M320 222 C385 278 440 330 520 358" />
+          </svg>
+          <div className="auth-map-node auth-map-node-project">
+            <span className="auth-map-project-icon">⌘</span>
+            <span className="auth-map-project-copy"><small>PROJEKT</small><strong>Modernizacja linii</strong></span>
+            <strong className="auth-map-project-progress">72%</strong>
+            <span className="auth-map-progress-track"><i /></span>
+          </div>
+          <div className="auth-map-node auth-map-node-folder auth-map-node-top-left">
+            <span className="auth-map-folder-icon">▤</span><span><strong>Mechanika</strong><small>6 zadań · 2 otwarte</small></span><i />
+          </div>
+          <div className="auth-map-node auth-map-node-folder auth-map-node-top-right">
+            <span className="auth-map-folder-icon is-blue">⌁</span><span><strong>Elektryka</strong><small>4 zadania · w toku</small></span><i />
+          </div>
+          <div className="auth-map-node auth-map-node-folder auth-map-node-bottom-left">
+            <span className="auth-map-folder-icon is-amber">▧</span><span><strong>Dokumentacja</strong><small>8 plików projektu</small></span><i />
+          </div>
+          <div className="auth-map-node auth-map-node-folder auth-map-node-bottom-right">
+            <span className="auth-map-folder-icon">✓</span><span><strong>Testy</strong><small>3 zadania · gotowe</small></span><i />
+          </div>
+        </div>
+      </div>
       <section className="auth-card" aria-labelledby="login-title">
         <Link className="brand" href="/" aria-label="MachineCore">
           <BrandMark />
@@ -65,7 +103,7 @@ export default function LoginPage() {
           />
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="button button-primary" disabled={pending} type="submit">
-            {pending ? "Logowanie…" : "Zaloguj się"}
+            {isEnteringApp ? "Otwieranie przestrzeni…" : pending ? "Logowanie…" : "Zaloguj się"}
           </button>
         </form>
         <div className="auth-links">
