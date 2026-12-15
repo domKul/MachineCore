@@ -2,7 +2,7 @@ from urllib.parse import quote
 
 from django.core.exceptions import PermissionDenied
 from django.db.models import F
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, parser_classes, permission_classes
@@ -30,6 +30,12 @@ from files_notes.application.workspace import (
     upload_file,
 )
 from files_notes.models import FileAsset, Link, Note
+from files_notes.previews import (
+    OFFICE_PREVIEW_TYPES,
+    DocumentPreviewError,
+    render_office_preview,
+    render_preview_error,
+)
 from files_notes.serializers import (
     FileMoveSerializer,
     FileSerializer,
@@ -47,7 +53,13 @@ from files_notes.storage import file_path
 from organizations.application.access import require_active_context
 from projects.application.file_access import folder_resource_scope
 
-PREVIEW_TYPES = {"image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain"}
+PREVIEW_TYPES = OFFICE_PREVIEW_TYPES | {
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "application/pdf",
+    "text/plain",
+}
 
 
 def _folder_id_or_404(*, context, folder_id, write=False):
@@ -182,6 +194,20 @@ def _file_response(request, file_id, *, preview):
         handle.close()
         raise
     content_type = asset.detected_content_type or "application/octet-stream"
+    if preview and content_type in OFFICE_PREVIEW_TYPES:
+        handle.close()
+        try:
+            body = render_office_preview(path, content_type, asset.original_name)
+        except DocumentPreviewError:
+            body = render_preview_error(asset.original_name)
+        response = HttpResponse(body, content_type="text/html; charset=utf-8")
+        response["Content-Disposition"] = "inline"
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Content-Security-Policy"] = (
+            "sandbox; default-src 'none'; style-src 'unsafe-inline'"
+        )
+        response["Cache-Control"] = "private, no-store"
+        return response
     inline = preview and content_type in PREVIEW_TYPES
     response = FileResponse(
         handle,

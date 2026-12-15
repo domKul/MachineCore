@@ -59,7 +59,7 @@ Breadcrumb: `Firma / Projekt / Folder`. Use the persistent sidebar tree for fold
 
 - **Zadania:** display tasks as compact spreadsheet-style rows. Each row is collapsed by default and shows only its topic; expanding it reveals the description, completion control, attachments and actions. Support complete/reopen, edit, archive and delete with confirmation; upload or attach files directly from each task row. Keep project and folder descriptions collapsed until requested. On map nodes, reveal full descriptions in an overlay so node positions and map layout do not change. Wrap long descriptions so they remain readable without horizontal scrolling. Progress counts tasks only.
 - **Komponenty:** organization catalog selection/create, quantity, unit, folder price, value, product link and price history. Show currency/tax basis and missing prices clearly. `Zaktualizuj ceny AI` explicitly starts a reviewable job for this folder; no background update on link entry.
-- **Pliki:** drag/drop or file chooser, upload progress, name/type/size/description/author/date. Preview only safe supported formats; other formats download.
+- **Pliki:** drag/drop or file chooser, upload progress, name/type/size/description/author/date. Clicking **Podgląd** opens a modal without downloading the original. Safely preview PDF, PNG/JPEG/WebP, UTF-8 TXT/CSV, DOCX and XLSX; show Office text and cached spreadsheet values only. Other formats remain downloads.
 - **Notatki:** plain-text notes and described links. Render user content safely.
 
 ## Accessibility and feedback

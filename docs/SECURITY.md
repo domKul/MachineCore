@@ -42,7 +42,7 @@ Use only when a permitted source demonstrably requires JavaScript rendering. Run
 - Validate filename, extension, MIME and signature where practical; enforce upload and organization quotas; calculate checksum; prevent traversal and archive bombs.
 - Stage bytes in a temporary/quarantine location, scan when configured, finalize atomically and then persist metadata. Reconcile orphaned bytes and missing metadata.
 - Authorize every upload, preview, move and download. Serve unknown or active content as attachment with safe content disposition and MIME handling. Do not execute uploaded files or automatically unpack archives.
-- Store only supported safe previews in the application; engineering formats without a safe viewer are downloads.
+- Store only supported safe previews in the application. Render PDF, PNG/JPEG/WebP, UTF-8 TXT/CSV, DOCX and XLSX in a sandboxed frame. DOCX/XLSX previews extract text and cached cell values into escaped static HTML; do not execute macros, formulas, embedded objects, external relationships or scripts. Bound ZIP entry count, expanded size and XML size, reject DTD/entity declarations, and serve malformed or oversized documents as a static preview error. Engineering formats without a safe viewer remain downloads.
 
 ## Secrets, dependencies and audit
 

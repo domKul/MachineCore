@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from files_notes.models import FileAsset, Link, Note
+from files_notes.previews import OFFICE_PREVIEW_TYPES
 
 
 class FileUploadSerializer(serializers.Serializer):
@@ -35,7 +36,7 @@ class FileSerializer(serializers.ModelSerializer):
         return asset.uploaded_by.get_full_name() or asset.uploaded_by.email
 
     def get_can_preview(self, asset):
-        return asset.detected_content_type in {
+        return asset.detected_content_type in OFFICE_PREVIEW_TYPES | {
             "image/png",
             "image/jpeg",
             "image/webp",

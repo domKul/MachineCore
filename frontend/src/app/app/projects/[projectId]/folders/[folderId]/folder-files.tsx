@@ -125,7 +125,7 @@ export default function FolderFiles({ folderId, folders, editable }: { folderId:
   const previewed = files.find((file) => file.id === previewId);
   return (
     <section className="resource-panel" aria-labelledby="files-heading">
-      <div className="section-heading"><div><h2 id="files-heading">Pliki</h2><p>{files.length} plików w folderze</p></div></div>
+      <div className="section-heading"><div><h2 id="files-heading">Pliki</h2><p>{files.length} plików w folderze</p><p>Podgląd: PDF, DOCX, XLSX, TXT, CSV i obrazy.</p></div></div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {editable && <button className="button button-primary" onClick={() => setUploadOpen(true)} type="button">+ Dodaj plik</button>}
       {editable && uploadOpen && <Modal title="Dodaj plik" onClose={() => progress === null && setUploadOpen(false)}><div className="resource-create-card file-drop-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const file = event.dataTransfer.files[0]; if (file) { void sendFile(file).then(() => setUploadOpen(false)); } }}>
@@ -136,10 +136,10 @@ export default function FolderFiles({ folderId, folders, editable }: { folderId:
         {progress !== null && <p role="status">Przesyłanie pliku: {progress}%</p>}
         <div className="form-actions"><button className="button button-quiet" disabled={progress !== null} onClick={() => setUploadOpen(false)} type="button">Zamknij</button></div>
       </div></Modal>}
-      {previewed && <section className="file-preview-panel" aria-label={`Podgląd pliku ${previewed.original_name}`}>
-        <div className="section-heading"><h3>{previewed.original_name}</h3><button className="button button-quiet" onClick={() => setPreviewId(null)} type="button">Zamknij podgląd</button></div>
+      {previewed && <Modal title={`Podgląd: ${previewed.original_name}`} onClose={() => setPreviewId(null)} size="large">
         <iframe className="file-preview-frame" sandbox="" src={`/api/v1/files/${previewed.id}/preview/`} title={`Podgląd pliku ${previewed.original_name}`} />
-      </section>}
+        <div className="form-actions"><a className="button button-secondary" href={`/api/v1/files/${previewed.id}/download/`}>Pobierz oryginał</a></div>
+      </Modal>}
       {files.length ? <ul className="file-list">{files.map((file) => <li className="file-row" key={file.id}>
         <div className="file-copy"><strong>{file.original_name}</strong><p>{file.description || file.detected_content_type} · {formatBytes(file.size_bytes)}</p>
           <small>{file.uploaded_by_name} · {new Date(file.uploaded_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}</small>

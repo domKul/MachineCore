@@ -74,6 +74,13 @@ def detect_content_type(sample: bytes, filename: str) -> str:
     if sample.startswith(b"%PDF-"):
         return "application/pdf"
     suffix = Path(filename).suffix.lower()
+    if sample.startswith(b"PK\x03\x04"):
+        office_types = {
+            ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }
+        if suffix in office_types:
+            return office_types[suffix]
     if suffix in {".txt", ".csv"} and b"\x00" not in sample:
         try:
             sample.decode("utf-8")
