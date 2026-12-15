@@ -830,9 +830,21 @@ td { color: #d9e0ea; }
   .landing-capability-card:last-child { grid-column: 1 / -1; min-height: 240px; }
 }
 @media (max-width: 860px) {
-  .auth-login-page { grid-template-columns: minmax(0, 620px); justify-content: center; gap: 24px; padding: 34px 22px; }
-  .auth-login-visual { justify-self: center; }
-  .auth-login-page > .auth-card { justify-self: center; }
+  .auth-login-page { grid-template-columns: minmax(0, 1fr) minmax(320px, .95fr); justify-content: stretch; column-gap: 20px; padding: 26px 22px; }
+  .auth-login-visual { max-width: none; justify-self: stretch; }
+  .auth-login-visual-heading { padding-left: 1%; }
+  .auth-login-visual-heading h2 { font-size: clamp(27px, 4vw, 36px); }
+  .auth-login-visual-heading > p:last-child { max-width: 340px; font-size: 11px; }
+  .auth-login-map { aspect-ratio: 1.18; margin-top: 15px; }
+  .auth-map-node-folder { width: 43%; min-height: 65px; grid-template-columns: 24px minmax(0, 1fr) 6px; gap: 6px; padding: 8px; }
+  .auth-map-folder-icon { width: 24px; height: 24px; border-radius: 6px; font-size: 13px; }
+  .auth-map-node-folder strong { font-size: 9px; }
+  .auth-map-node-folder small { margin-top: 3px; font-size: 7px; }
+  .auth-map-node-project { width: 62%; min-height: 78px; grid-template-columns: 31px minmax(0, 1fr) auto; gap: 7px; padding: 10px; }
+  .auth-map-project-icon { width: 31px; height: 31px; font-size: 15px; }
+  .auth-map-project-copy strong { font-size: 9px; }
+  .auth-map-project-progress { font-size: 9px; }
+  .auth-login-page > .auth-card { width: 100%; justify-self: stretch; padding: 26px 20px; }
   .app-page { padding-left: 0; }
   .app-sidebar { width: min(310px, calc(100vw - 42px)); transform: translateX(-105%); transition: transform .24s cubic-bezier(.2,.8,.2,1); box-shadow: 22px 0 55px rgb(0 0 0 / 35%); }
   .app-sidebar.is-mobile-open { transform: translateX(0); }
@@ -846,6 +858,13 @@ td { color: #d9e0ea; }
   .landing-visual { width: min(660px, 100%); margin: 0 auto; }
   .landing-scroll-cue { bottom: 18px; }
   .landing-capabilities { padding: 76px 22px; }
+}
+@media (max-width: 720px) {
+  .auth-login-page { grid-template-columns: minmax(0, 600px); justify-content: center; gap: 18px; padding: 30px 20px; }
+  .auth-login-visual { justify-self: center; }
+  .auth-login-visual-heading h2 { font-size: clamp(29px, 6vw, 39px); }
+  .auth-login-map { aspect-ratio: 1.65; }
+  .auth-login-page > .auth-card { width: min(460px, 100%); justify-self: center; padding: 28px 24px; }
 }
 @media (max-width: 560px) {
   .auth-login-page { padding: 28px 16px; row-gap: 17px; }
