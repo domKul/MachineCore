@@ -137,7 +137,7 @@ export default function FolderFiles({ folderId, folders, editable }: { folderId:
         <div className="form-actions"><button className="button button-quiet" disabled={progress !== null} onClick={() => setUploadOpen(false)} type="button">Zamknij</button></div>
       </div></Modal>}
       {previewed && <Modal title={`Podgląd: ${previewed.original_name}`} onClose={() => setPreviewId(null)} size="large">
-        <iframe className="file-preview-frame" sandbox="" src={`/api/v1/files/${previewed.id}/preview/`} title={`Podgląd pliku ${previewed.original_name}`} />
+        <iframe className="file-preview-frame" sandbox={previewed.detected_content_type === "application/pdf" ? undefined : ""} src={`/api/v1/files/${previewed.id}/preview/`} title={`Podgląd pliku ${previewed.original_name}`} />
         <div className="form-actions"><a className="button button-secondary" href={`/api/v1/files/${previewed.id}/download/`}>Pobierz oryginał</a></div>
       </Modal>}
       {files.length ? <ul className="file-list">{files.map((file) => <li className="file-row" key={file.id}>

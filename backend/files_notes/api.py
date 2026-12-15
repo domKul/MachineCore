@@ -202,6 +202,7 @@ def _file_response(request, file_id, *, preview):
             body = render_preview_error(asset.original_name)
         response = HttpResponse(body, content_type="text/html; charset=utf-8")
         response["Content-Disposition"] = "inline"
+        response["X-Frame-Options"] = "SAMEORIGIN"
         response["X-Content-Type-Options"] = "nosniff"
         response["Content-Security-Policy"] = (
             "sandbox; default-src 'none'; style-src 'unsafe-inline'"
@@ -216,8 +217,21 @@ def _file_response(request, file_id, *, preview):
         content_type=content_type,
     )
     response["X-Content-Type-Options"] = "nosniff"
-    response["Content-Security-Policy"] = "sandbox; default-src 'none'; style-src 'unsafe-inline'"
     response["Cache-Control"] = "private, no-store"
+    if preview and inline:
+        response["X-Frame-Options"] = "SAMEORIGIN"
+        if content_type == "application/pdf":
+            # Chrome's built-in PDF viewer is blocked by sandbox on either the
+            # iframe or response CSP. Restrict embedding to this origin instead.
+            response["Content-Security-Policy"] = "frame-ancestors 'self'"
+        else:
+            response["Content-Security-Policy"] = (
+                "sandbox; default-src 'none'; style-src 'unsafe-inline'"
+            )
+    else:
+        response["Content-Security-Policy"] = (
+            "sandbox; default-src 'none'; style-src 'unsafe-inline'"
+        )
     if preview and not inline:
         response["Content-Disposition"] = (
             f"attachment; filename*=UTF-8''{quote(asset.original_name)}"

@@ -42,6 +42,14 @@ def png_upload(name="diagram.png", content=b"\x89PNG\r\n\x1a\nlocal-image-conten
     return SimpleUploadedFile(name, content, content_type="application/octet-stream")
 
 
+def pdf_upload(name="schemat.pdf"):
+    return SimpleUploadedFile(
+        name,
+        b"%PDF-1.4\n1 0 obj<< /Type /Catalog >>endobj\n%%EOF",
+        content_type="application/octet-stream",
+    )
+
+
 def office_upload(name, files):
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -74,6 +82,7 @@ def test_upload_download_preview_and_delete_are_private_and_retain_bytes(workspa
         preview = client.get(f"/api/v1/files/{asset.id}/preview/")
         assert preview.status_code == 200
         assert preview["Content-Type"].startswith("image/png")
+        assert preview["X-Frame-Options"] == "SAMEORIGIN"
         assert preview["X-Content-Type-Options"] == "nosniff"
         download = client.get(f"/api/v1/files/{asset.id}/download/")
         assert b"".join(download.streaming_content) == b"\x89PNG\r\n\x1a\nlocal-image-content"
@@ -87,6 +96,23 @@ def test_upload_download_preview_and_delete_are_private_and_retain_bytes(workspa
         unknown_preview = client.get(f"/api/v1/files/{unknown_asset_id}/preview/")
         assert unknown_preview["Content-Type"].startswith("application/octet-stream")
         assert unknown_preview["Content-Disposition"].startswith("attachment;")
+
+        pdf_upload_response = client.post(
+            f"/api/v1/folders/{folder.id}/files/",
+            {"file": pdf_upload()},
+            format="multipart",
+        )
+        pdf_asset = pdf_upload_response.json()
+        assert pdf_asset["detected_content_type"] == "application/pdf"
+        pdf_preview = client.get(f"/api/v1/files/{pdf_asset['id']}/preview/")
+        assert pdf_preview.status_code == 200
+        assert pdf_preview["Content-Type"] == "application/pdf"
+        assert pdf_preview["Content-Disposition"].startswith("inline;")
+        assert pdf_preview["X-Frame-Options"] == "SAMEORIGIN"
+        assert pdf_preview["Content-Security-Policy"] == "frame-ancestors 'self'"
+
+        pdf_download = client.get(f"/api/v1/files/{pdf_asset['id']}/download/")
+        assert pdf_download["Content-Disposition"].startswith("attachment;")
 
         deleted = client.delete(f"/api/v1/files/{asset.id}/")
         assert deleted.status_code == 204
@@ -151,6 +177,7 @@ def test_docx_and_xlsx_open_as_sandboxed_previews_without_downloading_original(w
 
         assert docx_preview["Content-Type"].startswith("text/html")
         assert docx_preview["Content-Disposition"] == "inline"
+        assert docx_preview["X-Frame-Options"] == "SAMEORIGIN"
         assert docx_preview["Content-Security-Policy"].startswith("sandbox;")
         assert b"&lt;skrypt&gt;bezpieczny tekst&lt;/skrypt&gt;" in docx_preview.content
         assert xlsx_preview["Content-Disposition"] == "inline"
