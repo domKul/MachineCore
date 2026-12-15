@@ -15,6 +15,7 @@ export type AppUser = {
   first_name: string;
   last_name: string;
   is_platform_admin: boolean;
+  must_change_password: boolean;
 };
 
 type Organization = { id: string; name: string; role: string };
@@ -109,6 +110,13 @@ export function AppNav({ user }: { user: AppUser }) {
   }, [activeOrganizationId, showArchivedProjects]);
 
   useEffect(() => {
+    if (user.must_change_password && pathname !== "/app/account") {
+      router.replace("/app/account");
+    }
+  }, [pathname, router, user.must_change_password]);
+
+  useEffect(() => {
+    if (user.must_change_password) return;
     let active = true;
     const timer = window.setTimeout(() => {
       void apiRequest<OrganizationList>("/api/v1/organizations/")
@@ -131,7 +139,7 @@ export function AppNav({ user }: { user: AppUser }) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [pathname]);
+  }, [pathname, user.must_change_password]);
 
   const loadFolders = useCallback(async (projectId: string, force = false) => {
     if (!force && projectFoldersRef.current[projectId]) return;

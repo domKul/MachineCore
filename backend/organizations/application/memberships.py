@@ -27,16 +27,21 @@ def update_membership(
     actor_membership = OrganizationMembership.objects.filter(
         organization=organization, user=actor, is_active=True
     ).first()
-    if actor_membership is None or actor_membership.role not in {
-        OrganizationMembership.Role.OWNER,
-        OrganizationMembership.Role.ADMIN,
-    }:
+    if not actor.is_platform_admin and (
+        actor_membership is None
+        or actor_membership.role
+        not in {OrganizationMembership.Role.OWNER, OrganizationMembership.Role.ADMIN}
+    ):
         raise PermissionDenied("Brak uprawnień do zarządzania członkami firmy.")
     managing_owner = (
         target.role == OrganizationMembership.Role.OWNER
         or role == OrganizationMembership.Role.OWNER
     )
-    if actor_membership.role != OrganizationMembership.Role.OWNER and managing_owner:
+    if (
+        actor_membership is not None
+        and actor_membership.role != OrganizationMembership.Role.OWNER
+        and managing_owner
+    ):
         raise PermissionDenied("Tylko właściciel może zarządzać rolą właściciela firmy.")
 
     changes = []

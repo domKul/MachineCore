@@ -37,7 +37,7 @@ Status: **approved by the product owner on 2026-12-09**. This v2.0 baseline repl
 
 ## Remaining decisions
 
-The product owner accepted the baseline and the role matrix below. A platform administrator is separate from all company roles and has no default access to customer data.
+The product owner accepted the baseline and the role matrix below. A platform administrator is separate from all company roles. Its access was updated by ADR 0009: it may explicitly switch into an active company for administration without holding a company membership.
 
 | Capability | Owner | Company admin | Project manager | Editor | Observer |
 |---|---:|---:|---:|---:|---:|

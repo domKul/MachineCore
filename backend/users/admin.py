@@ -12,7 +12,7 @@ class UserAdmin(DjangoUserAdmin):
         "first_name",
         "last_name",
         "is_active",
-        "is_staff",
+        "must_change_password",
         "email_verified_at",
     )
     search_fields = ("email", "first_name", "last_name")
@@ -24,8 +24,6 @@ class UserAdmin(DjangoUserAdmin):
             {
                 "fields": (
                     "is_active",
-                    "is_staff",
-                    "is_superuser",
                     "groups",
                     "user_permissions",
                 )
@@ -38,8 +36,15 @@ class UserAdmin(DjangoUserAdmin):
             None,
             {
                 "classes": ("wide",),
-                "fields": ("email", "password1", "password2", "is_staff", "is_superuser"),
+                "fields": ("email", "password1", "password2"),
             },
         ),
     )
-    readonly_fields = ("email_verified_at", "last_login", "date_joined")
+    readonly_fields = (
+        "email_verified_at",
+        "last_login",
+        "date_joined",
+        "is_staff",
+        "is_superuser",
+        "must_change_password",
+    )

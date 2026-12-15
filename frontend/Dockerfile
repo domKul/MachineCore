@@ -13,6 +13,8 @@ CMD ["pnpm", "dev", "--hostname", "0.0.0.0"]
 
 FROM base AS builder
 ENV NEXT_TELEMETRY_DISABLED=1
+ARG INTERNAL_API_URL=http://backend:8000
+ENV INTERNAL_API_URL=${INTERNAL_API_URL}
 COPY . .
 RUN pnpm build
 

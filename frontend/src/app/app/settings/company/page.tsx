@@ -23,6 +23,7 @@ type Membership = {
   first_name: string;
   last_name: string;
   email_verified: boolean;
+  must_change_password: boolean;
   role: string;
   is_active: boolean;
   joined_at: string;
@@ -59,6 +60,9 @@ export default function CompanySettingsPage() {
   const [currency, setCurrency] = useState("PLN");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("editor");
+  const [newUserEmail, setNewUserEmail] = useState("");
+  const [newUserPassword, setNewUserPassword] = useState("");
+  const [newUserRole, setNewUserRole] = useState("editor");
   const [memberRoles, setMemberRoles] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -156,6 +160,27 @@ export default function CompanySettingsPage() {
     }
   }
 
+  async function createUser(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    setPending(true);
+    try {
+      await apiRequest("/api/v1/organizations/active/members/", {
+        method: "POST",
+        body: JSON.stringify({ email: newUserEmail, password: newUserPassword, role: newUserRole }),
+      });
+      setNewUserEmail("");
+      setNewUserPassword("");
+      setNotice("Konto zostało utworzone. Przekaż hasło początkowe poza aplikacją; przy pierwszym wejściu użytkownik musi je zmienić.");
+      await load();
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function updateMember(member: Membership, isActive?: boolean) {
     setError("");
     setNotice("");
@@ -198,6 +223,7 @@ export default function CompanySettingsPage() {
 
   const canManage = Boolean(organization && ["owner", "admin"].includes(organization.role));
   const isOwner = organization?.role === "owner";
+  const canManageOwner = isOwner || Boolean(user?.is_platform_admin);
 
   return (
     <div className="app-page">
@@ -283,23 +309,23 @@ export default function CompanySettingsPage() {
                           <tr key={member.id}>
                             <td>
                               <strong>{member.first_name || member.last_name ? `${member.first_name} ${member.last_name}`.trim() : member.email}</strong>
-                              <span className="table-subline">{member.email}{member.email_verified ? " · e-mail potwierdzony" : " · e-mail niepotwierdzony"}</span>
+                              <span className="table-subline">{member.email}{member.email_verified ? " · e-mail potwierdzony" : " · e-mail niepotwierdzony"}{member.must_change_password ? " · wymaga zmiany hasła" : ""}</span>
                             </td>
                             <td>
                               <select
                                 aria-label={`Rola użytkownika ${member.email}`}
-                                disabled={pending || (member.role === "owner" && !isOwner)}
+                                disabled={pending || (member.role === "owner" && !canManageOwner)}
                                 onChange={(event) => setMemberRoles((current) => ({ ...current, [member.id]: event.target.value }))}
                                 value={memberRoles[member.id] ?? member.role}
                               >
-                                {roleChoices(isOwner).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
-                                {member.role === "owner" && !isOwner && <option value="owner">Właściciel firmy</option>}
+                                {roleChoices(canManageOwner).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
+                                {member.role === "owner" && !canManageOwner && <option value="owner">Właściciel firmy</option>}
                               </select>
                             </td>
                             <td><span className={`status-pill ${member.is_active ? "status-active" : "status-inactive"}`}>{member.is_active ? "Aktywny" : "Nieaktywny"}</span></td>
                             <td className="action-cell">
                               <button className="button button-small button-secondary" disabled={pending || memberRoles[member.id] === member.role} onClick={() => void updateMember(member)} type="button">Zapisz rolę</button>
-                              <button className="button button-small button-quiet" disabled={pending || (member.role === "owner" && !isOwner)} onClick={() => void updateMember(member, !member.is_active)} type="button">{member.is_active ? "Dezaktywuj" : "Aktywuj"}</button>
+                              <button className="button button-small button-quiet" disabled={pending || (member.role === "owner" && !canManageOwner)} onClick={() => void updateMember(member, !member.is_active)} type="button">{member.is_active ? "Dezaktywuj" : "Aktywuj"}</button>
                             </td>
                           </tr>
                         ))}
@@ -307,6 +333,26 @@ export default function CompanySettingsPage() {
                     </table>
                   </div>
                 </section>
+
+                {user?.is_platform_admin && <section className="panel" aria-labelledby="create-user-title">
+                  <div className="section-heading">
+                    <div>
+                      <h2 id="create-user-title">Utwórz konto użytkownika</h2>
+                      <p>Konto otrzyma dostęp do tej firmy. Przy pierwszym logowaniu użytkownik ustawi własne hasło.</p>
+                    </div>
+                  </div>
+                  <form className="settings-form" onSubmit={createUser}>
+                    <label htmlFor="new-user-email">Adres e-mail</label>
+                    <input id="new-user-email" autoComplete="email" onChange={(event) => setNewUserEmail(event.target.value)} required type="email" value={newUserEmail} />
+                    <label htmlFor="new-user-password">Hasło początkowe</label>
+                    <input id="new-user-password" autoComplete="new-password" minLength={10} onChange={(event) => setNewUserPassword(event.target.value)} required type="password" value={newUserPassword} />
+                    <label htmlFor="new-user-role">Rola w firmie</label>
+                    <select id="new-user-role" onChange={(event) => setNewUserRole(event.target.value)} value={newUserRole}>
+                      {roleChoices(canManageOwner).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
+                    </select>
+                    <button className="button button-primary" disabled={pending} type="submit">Utwórz konto</button>
+                  </form>
+                </section>}
 
                 <section className="panel" aria-labelledby="invite-title">
                   <div className="section-heading">
@@ -323,7 +369,7 @@ export default function CompanySettingsPage() {
                     <div>
                       <label htmlFor="invite-role">Rola</label>
                       <select id="invite-role" onChange={(event) => setInviteRole(event.target.value)} value={inviteRole}>
-                        {roleChoices(isOwner).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
+                        {roleChoices(canManageOwner).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
                       </select>
                     </div>
                     <button className="button button-primary" disabled={pending} type="submit">Wyślij zaproszenie</button>

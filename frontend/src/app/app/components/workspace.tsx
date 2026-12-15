@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { Fragment, type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { AppNav, type AppUser } from "@/app/app-nav";
-import { Modal } from "@/components/modal";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 
 type Component = {
@@ -26,6 +25,7 @@ type History = { id: string; old_amount: string | null; new_amount: string | nul
 type Draft = Omit<Component, "id" | "is_archived" | "default_unit_price"> & {
   default_unit_price: string;
 };
+const PAGE_SIZE = 10;
 
 function emptyDraft(currency = "PLN"): Draft {
   return { name: "", manufacturer: "", part_number: "", description: "", default_unit_price: "", currency, tax_basis: "unknown", supplier: "", product_url: "", photo_url: "", documentation_url: "" };
@@ -58,7 +58,7 @@ export default function CatalogWorkspace() {
       const [me, result] = await Promise.all([
         apiRequest<{ user: AppUser }>("/api/v1/auth/me/"),
         apiRequest<{ components: Component[]; can_manage_catalog: boolean; default_currency: string; next_offset: number | null }>(
-          `/api/v1/components/?q=${encodeURIComponent(search)}&include_archived=${includeArchived}&limit=50&offset=${offset}`,
+          `/api/v1/components/?q=${encodeURIComponent(search)}&include_archived=${includeArchived}&limit=${PAGE_SIZE}&offset=${offset}`,
         ),
       ]);
       setUser(me.user);
@@ -133,6 +133,19 @@ export default function CatalogWorkspace() {
     } catch (requestError) { setError(apiErrorMessage(requestError)); }
   }
 
+  const editorRow = <tr className="catalog-edit-row" key="catalog-editor">
+    <td data-label="Komponent"><div className="catalog-main-fields"><input aria-label="Nazwa komponentu" autoFocus maxLength={240} onChange={(event) => setField("name", event.target.value)} placeholder="Nazwa komponentu" required value={draft.name} /><input aria-label="Producent" maxLength={200} onChange={(event) => setField("manufacturer", event.target.value)} placeholder="Producent" value={draft.manufacturer} /><input aria-label="Numer katalogowy" maxLength={160} onChange={(event) => setField("part_number", event.target.value)} placeholder="Nr katalogowy" value={draft.part_number} /></div></td>
+    <td data-label="Dostawca"><input aria-label="Dostawca" maxLength={240} onChange={(event) => setField("supplier", event.target.value)} placeholder="Dostawca" value={draft.supplier} /></td>
+    <td data-label="Cena i podstawa"><div className="catalog-price-fields"><input aria-label="Cena jednostkowa" min="0" onChange={(event) => setField("default_unit_price", event.target.value)} placeholder="Cena" step="0.0001" type="number" value={draft.default_unit_price} /><div><input aria-label="Waluta" maxLength={3} onChange={(event) => setField("currency", event.target.value.toUpperCase())} required value={draft.currency} /><select aria-label="Podstawa ceny" onChange={(event) => setField("tax_basis", event.target.value as Draft["tax_basis"])} value={draft.tax_basis}><option value="unknown">—</option><option value="net">Netto</option><option value="gross">Brutto</option></select></div></div></td>
+    <td data-label="Szczegóły"><details className="catalog-entry-details"><summary>Opis i linki</summary><div>
+      <label>Opis<textarea maxLength={10000} onChange={(event) => setField("description", event.target.value)} rows={3} value={draft.description} /></label>
+      <label>Link produktowy<input maxLength={2048} onChange={(event) => setField("product_url", event.target.value)} type="url" value={draft.product_url} /></label>
+      <label>Link do zdjęcia<input maxLength={2048} onChange={(event) => setField("photo_url", event.target.value)} type="url" value={draft.photo_url} /></label>
+      <label>Link do dokumentacji<input maxLength={2048} onChange={(event) => setField("documentation_url", event.target.value)} type="url" value={draft.documentation_url} /></label>
+    </div></details></td>
+    <td data-label="Akcje"><div className="catalog-row-actions"><button className="button button-primary button-small" disabled={pending} type="submit">{pending ? "Zapisywanie…" : editingId ? "Zapisz" : "Dodaj"}</button><button className="button button-quiet button-small" disabled={pending} onClick={cancelEdit} type="button">Anuluj</button></div></td>
+  </tr>;
+
   return (
     <div className="app-page">
       {user && <AppNav user={user} />}
@@ -142,34 +155,24 @@ export default function CatalogWorkspace() {
         {error && <p className="form-error" role="alert">{error}</p>}
         {notice && <p className="notice" role="status">{notice}</p>}
         <section className="catalog-toolbar"><label htmlFor="catalog-search">Szukaj po nazwie, producencie, numerze lub dostawcy</label><input id="catalog-search" onChange={(event) => { setOffset(0); setSearch(event.target.value); }} placeholder="np. serwomotor, ACME, M-104" value={search} /></section>
-        {canManage && editorOpen && <Modal size="large" title={editingId ? "Edytuj komponent" : "Dodaj komponent"} onClose={cancelEdit}><form className="catalog-editor resource-create-card" onSubmit={saveComponent}>
-          <div className="section-heading"><h2>{editingId ? "Edytuj komponent" : "Dodaj komponent"}</h2>{editingId && <button className="button button-quiet" onClick={cancelEdit} type="button">Anuluj</button>}</div>
-          <div className="catalog-form-grid">
-            <label>Nazwa<input maxLength={240} onChange={(event) => setField("name", event.target.value)} required value={draft.name} /></label>
-            <label>Producent<input maxLength={200} onChange={(event) => setField("manufacturer", event.target.value)} value={draft.manufacturer} /></label>
-            <label>Numer katalogowy<input maxLength={160} onChange={(event) => setField("part_number", event.target.value)} value={draft.part_number} /></label>
-            <label>Dostawca<input maxLength={240} onChange={(event) => setField("supplier", event.target.value)} value={draft.supplier} /></label>
-            <label>Cena jednostkowa<input min="0" onChange={(event) => setField("default_unit_price", event.target.value)} placeholder="Puste pole = cena nieznana" step="0.0001" type="number" value={draft.default_unit_price} /></label>
-            <label>Waluta<input maxLength={3} onChange={(event) => setField("currency", event.target.value.toUpperCase())} required value={draft.currency} /></label>
-            <label>Podstawa ceny<select onChange={(event) => setField("tax_basis", event.target.value as Draft["tax_basis"])} value={draft.tax_basis}><option value="unknown">Nieznana</option><option value="net">Netto</option><option value="gross">Brutto</option></select></label>
-            <label>Link produktowy<input maxLength={2048} onChange={(event) => setField("product_url", event.target.value)} type="url" value={draft.product_url} /></label>
-            <label>Link do zdjęcia<input maxLength={2048} onChange={(event) => setField("photo_url", event.target.value)} type="url" value={draft.photo_url} /></label>
-            <label>Link do dokumentacji<input maxLength={2048} onChange={(event) => setField("documentation_url", event.target.value)} type="url" value={draft.documentation_url} /></label>
-            <label className="catalog-description-field">Opis<textarea maxLength={10000} onChange={(event) => setField("description", event.target.value)} rows={3} value={draft.description} /></label>
-          </div>
-          <button className="button button-primary" disabled={pending} type="submit">{pending ? "Zapisywanie…" : editingId ? "Zapisz komponent" : "Dodaj do katalogu"}</button>
-        </form></Modal>}
         {!canManage && <p className="notice">Katalog możesz przeglądać. Właściciel lub administrator firmy zarządza jego wspólnymi pozycjami.</p>}
-        {components.length ? <section className="catalog-list" aria-label="Komponenty katalogu">{components.map((component) => <article className={`catalog-card${component.is_archived ? " is-archived" : ""}`} key={component.id}>
-          <div className="catalog-card-main"><div className="catalog-card-title"><div><h2>{component.name}</h2>{component.is_archived && <span className="role-badge">Zarchiwizowany</span>}</div><strong>{formatPrice(component.default_unit_price, component.currency)}</strong></div>
-            {(component.manufacturer || component.part_number || component.supplier) && <p>{[component.manufacturer, component.part_number, component.supplier].filter(Boolean).join(" · ")}</p>}
-            {component.description && <p className="catalog-description">{component.description}</p>}
-            <div className="catalog-links">{component.product_url && <a href={component.product_url} rel="noopener noreferrer" target="_blank">Produkt</a>}{component.photo_url && <a href={component.photo_url} rel="noopener noreferrer" target="_blank">Zdjęcie</a>}{component.documentation_url && <a href={component.documentation_url} rel="noopener noreferrer" target="_blank">Dokumentacja</a>}<span>{component.tax_basis === "net" ? "Netto" : component.tax_basis === "gross" ? "Brutto" : "Podstawa nieznana"}</span></div>
-          </div>
-          <div className="catalog-card-actions">{canManage && <button className="button button-quiet" onClick={() => beginEdit(component)} type="button">Edytuj</button>}<button className="button button-quiet" onClick={() => void toggleHistory(component)} type="button">Historia cen</button>{canManage && <button className="button button-quiet" onClick={() => void setArchived(component)} type="button">{component.is_archived ? "Przywróć" : "Archiwizuj"}</button>}</div>
-          {histories[component.id] && <section className="price-history-panel"><h3>Historia ceny katalogowej</h3>{histories[component.id].length ? <ul>{histories[component.id].map((entry) => <li key={entry.id}><span>{formatPrice(entry.old_amount, entry.old_currency || component.currency)} → {formatPrice(entry.new_amount, entry.new_currency)}</span><small>{entry.actor_name} · {new Date(entry.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}</small></li>)}</ul> : <p className="empty-inline">Brak zmian cen.</p>}</section>}
-        </article>)}</section> : <section className="empty-card"><h2>Brak komponentów</h2><p>{includeArchived ? "Nie znaleziono komponentów dla tego wyszukiwania." : "Dodaj pierwszy komponent do wspólnego katalogu firmy."}</p></section>}
-        <nav className="pagination-controls" aria-label="Stronicowanie katalogu"><button className="button button-secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 50))} type="button">Poprzednie</button><span>Pozycje {components.length ? offset + 1 : 0}–{offset + components.length}</span><button className="button button-secondary" disabled={nextOffset === null} onClick={() => nextOffset !== null && setOffset(nextOffset)} type="button">Następne</button></nav>
+        {components.length || editorOpen ? <section aria-label="Komponenty katalogu" className="catalog-table-scroll"><form onSubmit={saveComponent}><table className="catalog-table">
+          <thead><tr><th>Komponent</th><th>Dostawca</th><th>Cena / podstawa</th><th>Szczegóły</th><th>Akcje</th></tr></thead>
+          <tbody>
+            {canManage && editorOpen && !editingId && editorRow}
+            {components.map((component) => <Fragment key={component.id}>
+              {editingId === component.id ? editorRow : <tr className={component.is_archived ? "is-archived" : ""}>
+                <td data-label="Komponent"><strong className="catalog-cell-name">{component.name}</strong><small className="catalog-component-meta">{[component.manufacturer, component.part_number].filter(Boolean).join(" · ") || "Brak producenta i numeru"}</small>{component.is_archived && <span className="catalog-archived-label">Zarchiwizowany</span>}</td>
+                <td data-label="Dostawca">{component.supplier || <span className="catalog-empty-cell">—</span>}</td>
+                <td className="catalog-price-cell" data-label="Cena / podstawa"><strong>{formatPrice(component.default_unit_price, component.currency)}</strong><small>{component.tax_basis === "net" ? "Netto" : component.tax_basis === "gross" ? "Brutto" : "Podstawa nieznana"}</small></td>
+                <td data-label="Szczegóły"><details className="catalog-row-details"><summary>Opis i linki</summary><div>{component.description && <p>{component.description}</p>}<div className="catalog-links">{component.product_url && <a href={component.product_url} rel="noopener noreferrer" target="_blank">Produkt</a>}{component.photo_url && <a href={component.photo_url} rel="noopener noreferrer" target="_blank">Zdjęcie</a>}{component.documentation_url && <a href={component.documentation_url} rel="noopener noreferrer" target="_blank">Dokumentacja</a>}{!component.description && !component.product_url && !component.photo_url && !component.documentation_url && <span>Brak dodatkowych danych</span>}</div></div></details></td>
+                <td data-label="Akcje"><div className="catalog-row-actions">{canManage && <button className="button button-quiet button-small" onClick={() => beginEdit(component)} type="button">Edytuj</button>}<button className="button button-quiet button-small" onClick={() => void toggleHistory(component)} type="button">Historia</button>{canManage && <button className="button button-quiet button-small" onClick={() => void setArchived(component)} type="button">{component.is_archived ? "Przywróć" : "Archiwizuj"}</button>}</div></td>
+              </tr>}
+              {histories[component.id] && <tr className="catalog-history-row"><td colSpan={5}><section className="price-history-panel"><h3>Historia ceny katalogowej</h3>{histories[component.id].length ? <ul>{histories[component.id].map((entry) => <li key={entry.id}><span>{formatPrice(entry.old_amount, entry.old_currency || component.currency)} → {formatPrice(entry.new_amount, entry.new_currency)}</span><small>{entry.actor_name} · {new Date(entry.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}</small></li>)}</ul> : <p className="empty-inline">Brak zmian cen.</p>}</section></td></tr>}
+            </Fragment>)}
+          </tbody>
+        </table></form></section> : <section className="empty-card"><h2>Brak komponentów</h2><p>{includeArchived ? "Nie znaleziono komponentów dla tego wyszukiwania." : "Dodaj pierwszy komponent do wspólnego katalogu firmy."}</p></section>}
+        <nav className="pagination-controls" aria-label="Stronicowanie katalogu"><button className="button button-secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))} type="button">Poprzednie</button><span>Pozycje {components.length ? offset + 1 : 0}–{offset + components.length}</span><button className="button button-secondary" disabled={nextOffset === null} onClick={() => nextOffset !== null && setOffset(nextOffset)} type="button">Następne</button></nav>
       </main>
     </div>
   );

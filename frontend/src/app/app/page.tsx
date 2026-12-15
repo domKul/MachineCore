@@ -59,7 +59,8 @@ export default function AppHomePage() {
       });
       setOrganizationName("");
       setOwnerEmail("");
-      setNotice("Firma została utworzona. Wysłaliśmy zaproszenie właścicielowi.");
+      setNotice(ownerEmail ? "Firma została utworzona. Wysłaliśmy zaproszenie właścicielowi." : "Firma została utworzona.");
+      await load();
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
     } finally {
@@ -151,8 +152,7 @@ export default function AppHomePage() {
                 id="organization-owner-email"
                 autoComplete="email"
                 onChange={(event) => setOwnerEmail(event.target.value)}
-                placeholder="E-mail właściciela"
-                required
+                placeholder="E-mail właściciela (opcjonalnie)"
                 type="email"
                 value={ownerEmail}
               />

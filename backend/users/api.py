@@ -286,5 +286,6 @@ def _user_payload(user) -> dict:
         "first_name": user.first_name,
         "last_name": user.last_name,
         "email_verified": user.email_verified_at is not None,
-        "is_platform_admin": user.is_staff,
+        "is_platform_admin": user.is_platform_admin,
+        "must_change_password": user.must_change_password,
     }

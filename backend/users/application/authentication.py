@@ -40,7 +40,8 @@ def confirm_password_reset(*, uid: str, token: str, password: str) -> None:
         raise ValidationError("Link do zmiany hasła jest nieprawidłowy lub wygasł.")
     validate_password(password, user)
     user.set_password(password)
-    user.save(update_fields=["password"])
+    user.must_change_password = False
+    user.save(update_fields=["password", "must_change_password"])
 
 
 def change_password(*, user, current_password: str, new_password: str) -> None:
@@ -48,4 +49,5 @@ def change_password(*, user, current_password: str, new_password: str) -> None:
         raise ValidationError({"current_password": "Aktualne hasło jest nieprawidłowe."})
     validate_password(new_password, user)
     user.set_password(new_password)
-    user.save(update_fields=["password"])
+    user.must_change_password = False
+    user.save(update_fields=["password", "must_change_password"])

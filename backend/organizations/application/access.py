@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 from django.core.exceptions import PermissionDenied
 
@@ -12,7 +13,19 @@ class OrganizationContext:
     membership: OrganizationMembership
 
 
-def membership_for(user: User, organization_id) -> OrganizationMembership:
+def membership_for(user: User, organization_id):
+    if user.is_platform_admin:
+        organization = Organization.objects.filter(pk=organization_id, is_active=True).first()
+        if organization is not None:
+            return SimpleNamespace(
+                id=None,
+                organization=organization,
+                organization_id=organization.id,
+                user=user,
+                user_id=user.pk,
+                role=OrganizationMembership.Role.ADMIN,
+                is_active=True,
+            )
     try:
         membership = OrganizationMembership.objects.select_related("organization").get(
             user=user,
@@ -34,6 +47,8 @@ def require_active_context(request) -> OrganizationContext:
 
 
 def require_company_admin(context: OrganizationContext) -> None:
+    if context.membership.user.is_platform_admin:
+        return
     if context.membership.role not in {
         OrganizationMembership.Role.OWNER,
         OrganizationMembership.Role.ADMIN,
