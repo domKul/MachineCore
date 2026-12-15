@@ -23,6 +23,36 @@ type Project = { id: string; name: string; is_archived: boolean; permissions: { 
 type Folder = { id: string; name: string; color: string; progress_percent: number; is_archived: boolean; parent_folder_id: string | null };
 
 type OrganizationList = { active_organization_id: string | null; organizations: Organization[] };
+const PROJECT_TREE_STATE_SESSION_KEY = "machinecore:project-tree-expansion";
+
+function readSessionExpandedFolders(organizationId: string): Record<string, boolean> {
+  try {
+    const stored = window.sessionStorage.getItem(PROJECT_TREE_STATE_SESSION_KEY);
+    if (!stored) return {};
+    const parsed: unknown = JSON.parse(stored);
+    if (!parsed || typeof parsed !== "object") return {};
+    const state = parsed as { organizationId?: unknown; folders?: unknown };
+    if (state.organizationId !== organizationId || !state.folders || typeof state.folders !== "object" || Array.isArray(state.folders)) return {};
+    const folders: Record<string, boolean> = {};
+    for (const [folderId, expanded] of Object.entries(state.folders)) {
+      if (typeof expanded === "boolean") folders[folderId] = expanded;
+    }
+    return folders;
+  } catch {
+    return {};
+  }
+}
+
+function writeSessionExpandedFolders(organizationId: string, folders: Record<string, boolean>) {
+  try {
+    window.sessionStorage.setItem(
+      PROJECT_TREE_STATE_SESSION_KEY,
+      JSON.stringify({ organizationId, folders }),
+    );
+  } catch {
+    // Keep tree navigation usable when session storage is unavailable.
+  }
+}
 
 function roleLabel(role?: string) {
   if (role === "owner") return "Właściciel";
@@ -83,6 +113,7 @@ export function AppNav({ user }: { user: AppUser }) {
   const [projectFolders, setProjectFolders] = useState<Record<string, Folder[]>>({});
   const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({});
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
+  const [expandedFoldersOrganizationId, setExpandedFoldersOrganizationId] = useState<string | null>(null);
   const [companyExpanded, setCompanyExpanded] = useState(true);
   const [loadingFolders, setLoadingFolders] = useState<Record<string, boolean>>({});
   const [showArchivedProjects, setShowArchivedProjects] = useState(false);
@@ -124,6 +155,10 @@ export function AppNav({ user }: { user: AppUser }) {
           if (!active) return;
           setOrganizations(result.organizations);
           setActiveOrganizationId(result.active_organization_id);
+          setExpandedFoldersOrganizationId(result.active_organization_id);
+          setExpandedFolders(
+            result.active_organization_id ? readSessionExpandedFolders(result.active_organization_id) : {},
+          );
           if (!result.active_organization_id) {
             setProjects([]);
             return;
@@ -140,6 +175,11 @@ export function AppNav({ user }: { user: AppUser }) {
       window.clearTimeout(timer);
     };
   }, [pathname, user.must_change_password]);
+
+  useEffect(() => {
+    if (!activeOrganizationId || expandedFoldersOrganizationId !== activeOrganizationId) return;
+    writeSessionExpandedFolders(activeOrganizationId, expandedFolders);
+  }, [activeOrganizationId, expandedFolders, expandedFoldersOrganizationId]);
 
   const loadFolders = useCallback(async (projectId: string, force = false) => {
     if (!force && projectFoldersRef.current[projectId]) return;
@@ -195,12 +235,18 @@ export function AppNav({ user }: { user: AppUser }) {
         body: JSON.stringify({ organization_id: organizationId }),
       });
       setActiveOrganizationId(organizationId);
+      setExpandedFoldersOrganizationId(organizationId);
       projectFoldersRef.current = {};
       folderRequestVersions.current = {};
       setProjectFolders({});
       setLoadingFolders({});
       setExpandedProjects({});
       setExpandedFolders({});
+      try {
+        window.sessionStorage.removeItem(PROJECT_TREE_STATE_SESSION_KEY);
+      } catch {
+        // The in-memory tree still resets when session storage is unavailable.
+      }
       setMobileOpen(false);
       router.push("/app/projects");
       router.refresh();
@@ -219,6 +265,11 @@ export function AppNav({ user }: { user: AppUser }) {
     setError("");
     try {
       await apiRequest("/api/v1/auth/logout/", { method: "POST" });
+      try {
+        window.sessionStorage.removeItem(PROJECT_TREE_STATE_SESSION_KEY);
+      } catch {
+        // Signing out must continue when session storage is unavailable.
+      }
       router.replace("/login");
       router.refresh();
     } catch (requestError) {
