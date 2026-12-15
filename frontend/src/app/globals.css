@@ -156,7 +156,7 @@ textarea:focus-visible { outline: 3px solid #65bbb5; outline-offset: 2px; }
 .project-summary-line { margin: 13px 0 0; color: #557064; font-size: 13px; font-weight: 700; }
 .project-map-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .project-map-actions .button { white-space: nowrap; }
-.project-map-canvas { position: relative; height: min(66vh, 690px); min-height: 470px; overflow: hidden; border: 1px solid #d6e1d8; border-radius: 16px; background: #f8fbf8; box-shadow: 0 12px 38px rgb(32 58 45 / 5%); }
+.project-map-canvas { position: relative; height: min(80vh, 900px); min-height: 560px; overflow: hidden; border: 1px solid #d6e1d8; border-radius: 16px; background: #f8fbf8; box-shadow: 0 12px 38px rgb(32 58 45 / 5%); }
 .project-map-canvas .react-flow { background: transparent; }
 .project-map-canvas .react-flow__pane { cursor: grab; }
 .project-map-canvas .react-flow__node { border: 0; background: transparent; }
@@ -384,7 +384,7 @@ textarea:focus-visible { outline: 3px solid #65bbb5; outline-offset: 2px; }
   .panel { padding: 19px 15px; }
   .project-heading { gap: 14px; }
   .folder-draft-heading, .archive-action-row { align-items: flex-start; flex-direction: column; }
-  .project-map-canvas { height: 65vh; min-height: 410px; }
+  .project-map-canvas { height: 75vh; min-height: 480px; }
   .project-map-actions { display: grid; grid-template-columns: 1fr; width: 100%; }
   .project-map-actions .button { width: 100%; }
   .task-panel { padding: 17px 12px; }
