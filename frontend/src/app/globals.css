@@ -407,6 +407,38 @@ textarea:focus-visible { outline: 3px solid #65bbb5; outline-offset: 2px; }
 body { background: var(--canvas); color: var(--ink); }
 a { color: #8ab3ff; }
 .auth-page { background: radial-gradient(circle at 20% 5%, rgb(33 95 92 / 20%) 0, transparent 36%), var(--canvas); }
+.auth-login-page {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 74% 27%, #182635 0, #101720 40%, #0d1218 78%);
+}
+.auth-login-page::before {
+  position: absolute;
+  z-index: -1;
+  inset: -14%;
+  background:
+    radial-gradient(ellipse at center, transparent 0 26%, rgb(112 217 177 / 22%) 26.1% 26.22%, transparent 26.35% 41%, rgb(124 174 255 / 18%) 41.1% 41.22%, transparent 41.35% 58%, rgb(112 217 177 / 13%) 58.1% 58.22%, transparent 58.35%),
+    linear-gradient(rgb(142 167 190 / 6%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(142 167 190 / 6%) 1px, transparent 1px);
+  background-position: 70% center, center, center;
+  background-repeat: no-repeat, repeat, repeat;
+  background-size: min(920px, 90vw) min(920px, 90vw), 38px 38px, 38px 38px;
+  content: "";
+  opacity: .8;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse at 70% 50%, #000 0, transparent 76%);
+  mask-image: radial-gradient(ellipse at 70% 50%, #000 0, transparent 76%);
+}
+.auth-login-page > .auth-card {
+  position: relative;
+  z-index: 1;
+  border-color: rgb(142 167 190 / 26%);
+  background: rgb(18 27 38 / 88%);
+  box-shadow: 0 30px 100px rgb(0 0 0 / 42%), inset 0 1px 0 rgb(255 255 255 / 4%);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
 .auth-card, .panel, .organization-card, .project-card, .folder-summary-card,
 .task-panel, .resource-panel, .catalog-card, .note-card, .file-preview-panel {
   border-color: var(--line);
