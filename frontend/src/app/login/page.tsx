@@ -1,5 +1,6 @@
 "use client";
 
+import { warehouseReturnPath } from "@/lib/warehouse-qr";
 import { loginRoute } from "@/lib/login-route";
 
 import Link from "next/link";
@@ -30,7 +31,9 @@ export default function LoginPage() {
         setIsEnteringApp(true);
         await new Promise((resolve) => window.setTimeout(resolve, 620));
       }
-      router.replace(loginRoute(result.user.must_change_password));
+      const next = warehouseReturnPath(new URLSearchParams(window.location.search).get("next"));
+      const destination = next ? (result.user.must_change_password ? `/app/account?next=${encodeURIComponent(next)}` : next) : loginRoute(result.user.must_change_password);
+      router.replace(destination);
       router.refresh();
     } catch (requestError) {
       setError(apiErrorMessage(requestError));

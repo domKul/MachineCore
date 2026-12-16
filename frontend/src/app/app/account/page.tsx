@@ -1,5 +1,6 @@
 "use client";
 
+import { warehouseReturnPath } from "@/lib/warehouse-qr";
 import { loginRoute } from "@/lib/login-route";
 
 import Link from "next/link";
@@ -42,7 +43,8 @@ export default function AccountPage() {
       setUser(result.user);
       updateAuthUser(result.user);
       if (user?.must_change_password && !result.user.must_change_password) {
-        router.replace(loginRoute(false));
+        const next = warehouseReturnPath(new URLSearchParams(window.location.search).get("next"));
+        router.replace(next ?? loginRoute(false));
       }
     } catch (requestError) {
       setError(apiErrorMessage(requestError));

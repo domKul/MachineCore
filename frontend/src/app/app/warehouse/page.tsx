@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { WarehouseQrScanner } from "@/components/warehouse-qr-scanner";
+import { warehousePartPath } from "@/lib/warehouse-qr";
 import { useEffect, useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
@@ -11,6 +14,8 @@ type Companies = { active_organization_id: string | null; organizations: { id: s
 const limit = 10;
 
 export default function WarehousePage() {
+  const router = useRouter();
+  const [scanning, setScanning] = useState(false);
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
   const [results, setResults] = useState<Results | null>(null);
@@ -63,6 +68,8 @@ export default function WarehousePage() {
       </header>
       <p className="eyebrow">{company}</p>
       <h1>Magazyn</h1>
+      <button className="button button-secondary" type="button" onClick={() => setScanning(value => !value)}>{scanning ? "Zamknij skaner" : "Skanuj kod QR"}</button>
+      {scanning && <WarehouseQrScanner onClose={() => setScanning(false)} onOpen={path => { setScanning(false); router.push(path); }} />}
       <div className="form-stack">
         <label htmlFor="part-search">Szukaj części</label>
         <input id="part-search" type="search" disabled={!company} placeholder="Nazwa, producent lub numer części" value={query} onChange={event => search(event.target.value)} />
@@ -76,6 +83,7 @@ export default function WarehousePage() {
               <summary>{part.name}<small>{[part.manufacturer, part.part_number].filter(Boolean).join(" · ")}</small></summary>
               <p>{part.description}</p>
               <small>ID części · {part.id}</small>
+              <Link className="button button-secondary" href={warehousePartPath(part.id) ?? "/app/warehouse"}>Szczegóły i etykieta QR</Link>
             </details>
           ))}
           {offset > 0 && <button className="button button-quiet" onClick={() => search(query, offset - limit)}>Poprzednie</button>}
