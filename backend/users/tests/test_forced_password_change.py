@@ -31,9 +31,11 @@ def test_temporary_password_session_can_only_read_me_and_change_password():
         format="json",
     )
     assert changed.status_code == 200
+    assert changed.json()["user"]["must_change_password"] is False
     user.refresh_from_db()
     assert user.must_change_password is False
     assert user.check_password("a-new-strong-password")
+    assert client.get("/api/v1/auth/me/").json()["user"]["must_change_password"] is False
     assert client.get("/api/v1/projects/").status_code == 403  # no active company selected
 
 

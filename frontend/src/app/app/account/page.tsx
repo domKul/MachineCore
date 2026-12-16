@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 
 import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { useUpdateAuthUser } from "@/lib/auth-user-context";
 import type { AppUser } from "../../app-nav";
 
 export default function AccountPage() {
   const router = useRouter();
+  const updateAuthUser = useUpdateAuthUser();
   const [user, setUser] = useState<AppUser | null>(null);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -28,15 +30,16 @@ export default function AccountPage() {
     setNotice("");
     setPending(true);
     try {
-      await apiRequest("/api/v1/auth/password/change/", {
+      const result = await apiRequest<{ user: AppUser }>("/api/v1/auth/password/change/", {
         method: "POST",
         body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
       });
       setCurrentPassword("");
       setNewPassword("");
       setNotice("Hasło zostało zmienione.");
-      if (user?.must_change_password) {
-        setUser({ ...user, must_change_password: false });
+      setUser(result.user);
+      updateAuthUser(result.user);
+      if (user?.must_change_password && !result.user.must_change_password) {
         router.replace("/app");
       }
     } catch (requestError) {

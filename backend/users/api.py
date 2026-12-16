@@ -276,7 +276,7 @@ def password_change_view(request):
             raise ApiValidationError(error.message_dict) from error
         raise ApiValidationError(error.messages) from error
     update_session_auth_hash(request, request.user)
-    return Response({"status": "password_updated"})
+    return Response({"status": "password_updated", "user": _user_payload(request.user)})
 
 
 def _user_payload(user) -> dict:
