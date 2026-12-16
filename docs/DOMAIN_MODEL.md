@@ -37,7 +37,7 @@ Arrows grant access to published interfaces and stable IDs, not permission to im
 
 ## Aggregates and invariants
 
-- **Organization**: organization profile and lifecycle. Membership management is a separate use case; deleting an organization is not a casual cascade.
+- **Organization**: organization profile, private logo and lifecycle. Platform administrators archive and restore companies; archive retains tenant data and audit history. Membership management is a separate use case; permanent deletion is not a casual cascade.
 - **Invitation**: normalized email, organization, proposed role, token hash, expiry, issuer and accepted/revoked state. Acceptance validates email, state and expiry transactionally; a token is single use.
 - **Project**: organization, name, description, active/archive state and author. Project-level membership can narrow organization access. Creating a project with initial folders is one transaction.
 - **Folder**: project, optional parent folder in the same project, user-supplied name and description, ordering and active/archive state. Names are unique case-insensitively across the entire project tree, including archived folders. Folder ancestry is acyclic; archiving a folder archives its entire subtree and excludes those folders and tasks from progress.

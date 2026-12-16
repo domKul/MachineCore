@@ -32,4 +32,14 @@ urlpatterns = [
         api.platform_organization_create_view,
         name="platform-organization-create",
     ),
+    path(
+        "platform/<uuid:organization_id>/status/",
+        api.platform_organization_status_view,
+        name="platform-organization-status",
+    ),
+    path(
+        "<uuid:organization_id>/logo/",
+        api.organization_logo_view,
+        name="organization-logo",
+    ),
 ]

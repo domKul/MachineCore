@@ -9,9 +9,25 @@ from organizations.models import (
 
 
 class OrganizationSummarySerializer(serializers.ModelSerializer):
+    logo_url = serializers.SerializerMethodField()
+
     class Meta:
         model = Organization
-        fields = ["id", "name", "slug", "locale", "timezone", "default_currency"]
+        fields = [
+            "id",
+            "name",
+            "slug",
+            "locale",
+            "timezone",
+            "default_currency",
+            "is_active",
+            "logo_url",
+        ]
+
+    def get_logo_url(self, organization):
+        if not organization.logo_storage_key:
+            return ""
+        return f"/api/v1/organizations/{organization.id}/logo/"
 
 
 class OrganizationUpdateSerializer(serializers.ModelSerializer):
@@ -32,9 +48,26 @@ class OrganizationUpdateSerializer(serializers.ModelSerializer):
         return value
 
 
+class OrganizationStatusSerializer(serializers.Serializer):
+    is_active = serializers.BooleanField()
+
+
 class PlatformOrganizationCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=200, trim_whitespace=True)
     owner_email = serializers.EmailField(required=False, allow_blank=True)
+    logo = serializers.FileField(required=False, allow_empty_file=False, write_only=True)
+
+    def validate_logo(self, upload):
+        from files_notes.storage import detect_content_type
+
+        if upload.size > 2 * 1024 * 1024:
+            raise serializers.ValidationError("Logo może mieć maksymalnie 2 MB.")
+        sample = upload.read(8192)
+        upload.seek(0)
+        allowed_types = {"image/png", "image/jpeg", "image/webp"}
+        if detect_content_type(sample, upload.name) not in allowed_types:
+            raise serializers.ValidationError("Logo musi być obrazem PNG, JPG lub WebP.")
+        return upload
 
 
 class OrganizationMembershipSerializer(serializers.ModelSerializer):

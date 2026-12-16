@@ -13,6 +13,8 @@ class Organization(models.Model):
     timezone = models.CharField(max_length=64, default="Europe/Warsaw")
     default_currency = models.CharField(max_length=3, default="PLN")
     is_active = models.BooleanField(default=True)
+    logo_storage_key = models.CharField(max_length=32, blank=True)
+    logo_content_type = models.CharField(max_length=80, blank=True)
     created_at = models.DateTimeField(default=django_timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
 
