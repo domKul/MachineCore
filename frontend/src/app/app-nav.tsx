@@ -24,18 +24,6 @@ type Folder = { id: string; name: string; color: string; progress_percent: numbe
 
 type OrganizationList = { active_organization_id: string | null; organizations: Organization[] };
 const PROJECT_TREE_STATE_SESSION_KEY = "machinecore:project-tree-expansion";
-type SidebarCache = {
-  organizations: Organization[];
-  activeOrganizationId: string | null;
-  projects: Project[];
-  foldersByProject: Record<string, Folder[]>;
-};
-let sidebarCache: SidebarCache = {
-  organizations: [],
-  activeOrganizationId: null,
-  projects: [],
-  foldersByProject: {},
-};
 
 function readSessionExpandedFolders(organizationId: string): Record<string, boolean> {
   try {
@@ -119,10 +107,10 @@ function SidebarFolders({
 export function AppNav({ user }: { user: AppUser }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [organizations, setOrganizations] = useState<Organization[]>(() => sidebarCache.organizations);
-  const [activeOrganizationId, setActiveOrganizationId] = useState<string | null>(() => sidebarCache.activeOrganizationId);
-  const [projects, setProjects] = useState<Project[]>(() => sidebarCache.projects);
-  const [projectFolders, setProjectFolders] = useState<Record<string, Folder[]>>(() => sidebarCache.foldersByProject);
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [activeOrganizationId, setActiveOrganizationId] = useState<string | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectFolders, setProjectFolders] = useState<Record<string, Folder[]>>({});
   const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({});
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
   const [expandedFoldersOrganizationId, setExpandedFoldersOrganizationId] = useState<string | null>(null);
@@ -132,7 +120,7 @@ export function AppNav({ user }: { user: AppUser }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [error, setError] = useState("");
-  const projectFoldersRef = useRef<Record<string, Folder[]>>(sidebarCache.foldersByProject);
+  const projectFoldersRef = useRef<Record<string, Folder[]>>({});
   const folderRequestVersions = useRef<Record<string, number>>({});
   const activeOrganization = organizations.find((organization) => organization.id === activeOrganizationId);
   const canCreateProject = ["owner", "admin", "project_manager"].includes(activeOrganization?.role ?? "");
@@ -167,7 +155,6 @@ export function AppNav({ user }: { user: AppUser }) {
           if (!active) return;
           setOrganizations(result.organizations);
           setActiveOrganizationId(result.active_organization_id);
-          sidebarCache = { ...sidebarCache, organizations: result.organizations, activeOrganizationId: result.active_organization_id };
           setExpandedFoldersOrganizationId(result.active_organization_id);
           setExpandedFolders(
             result.active_organization_id ? readSessionExpandedFolders(result.active_organization_id) : {},
@@ -179,7 +166,6 @@ export function AppNav({ user }: { user: AppUser }) {
           const projectResult = await apiRequest<{ projects: Project[] }>("/api/v1/projects/");
           if (active) {
             setProjects(projectResult.projects);
-            sidebarCache = { ...sidebarCache, projects: projectResult.projects };
           }
         })
         .catch((requestError) => {
@@ -206,7 +192,6 @@ export function AppNav({ user }: { user: AppUser }) {
       const result = await apiRequest<{ folders: Folder[] }>(`/api/v1/projects/${projectId}/`);
       if (folderRequestVersions.current[projectId] === requestVersion) {
         projectFoldersRef.current[projectId] = result.folders;
-        sidebarCache = { ...sidebarCache, foldersByProject: { ...sidebarCache.foldersByProject, [projectId]: result.folders } };
         setProjectFolders((current) => ({ ...current, [projectId]: result.folders }));
       }
     } catch (requestError) {
@@ -252,7 +237,6 @@ export function AppNav({ user }: { user: AppUser }) {
         body: JSON.stringify({ organization_id: organizationId }),
       });
       setActiveOrganizationId(organizationId);
-      sidebarCache = { ...sidebarCache, activeOrganizationId: organizationId, projects: [], foldersByProject: {} };
       setProjects([]);
       setExpandedFoldersOrganizationId(organizationId);
       projectFoldersRef.current = {};

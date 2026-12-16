@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-import { AppNav, type AppUser } from "@/app/app-nav";
+import type { AppUser } from "@/app/app-nav";
 import { ProjectCreateModal } from "@/app/app/projects/project-create-modal";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 
@@ -86,7 +86,6 @@ export default function ProjectList() {
 
   return (
     <div className="app-page">
-      <AppNav user={user} />
       <main className="content-wrap">
         <div className="page-heading project-heading">
           <div>

@@ -20,7 +20,7 @@ import {
 } from "@xyflow/react";
 import { memo, type CSSProperties, type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
-import { AppNav, type AppUser } from "@/app/app-nav";
+import type { AppUser } from "@/app/app-nav";
 import { Modal } from "@/components/modal";
 import { FOLDER_COLORS, FolderColorPicker } from "@/components/folder-color-picker";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
@@ -530,7 +530,6 @@ export default function ProjectMap({ projectId }: { projectId: string }) {
 
   return (
     <div className="app-page">
-      <AppNav user={user} />
       <main className="content-wrap project-workspace-wrap">
         <nav aria-label="Okruszki nawigacyjne" className="breadcrumbs">
           <Link href="/app/projects">Projekty</Link><span aria-hidden="true">/</span><span>{workspace.project.name}</span>

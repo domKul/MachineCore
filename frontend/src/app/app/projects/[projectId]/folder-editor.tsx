@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
-import { AppNav, type AppUser } from "@/app/app-nav";
+import type { AppUser } from "@/app/app-nav";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 import { notifyProjectTreeChanged } from "@/lib/project-tree-events";
 import { FOLDER_COLORS, FolderColorPicker } from "@/components/folder-color-picker";
@@ -100,7 +100,6 @@ export default function FolderEditor({ projectId, folderId }: { projectId: strin
 
   return (
     <div className="app-page">
-      <AppNav user={user} />
       <main className="content-wrap narrow-content">
         <nav aria-label="Okruszki nawigacyjne" className="breadcrumbs">
           <Link href="/app/projects">Projekty</Link><span aria-hidden="true">/</span>

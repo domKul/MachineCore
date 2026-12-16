@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { Fragment, type FormEvent, useCallback, useEffect, useState } from "react";
 
-import { AppNav, type AppUser } from "@/app/app-nav";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 
 type Component = {
@@ -37,7 +36,6 @@ function formatPrice(value: string | null, currency: string) {
 }
 
 export default function CatalogWorkspace() {
-  const [user, setUser] = useState<AppUser | null>(null);
   const [components, setComponents] = useState<Component[]>([]);
   const [canManage, setCanManage] = useState(false);
   const [defaultCurrency, setDefaultCurrency] = useState("PLN");
@@ -55,13 +53,9 @@ export default function CatalogWorkspace() {
 
   const load = useCallback(async () => {
     try {
-      const [me, result] = await Promise.all([
-        apiRequest<{ user: AppUser }>("/api/v1/auth/me/"),
-        apiRequest<{ components: Component[]; can_manage_catalog: boolean; default_currency: string; next_offset: number | null }>(
+      const result = await apiRequest<{ components: Component[]; can_manage_catalog: boolean; default_currency: string; next_offset: number | null }>(
           `/api/v1/components/?q=${encodeURIComponent(search)}&include_archived=${includeArchived}&limit=${PAGE_SIZE}&offset=${offset}`,
-        ),
-      ]);
-      setUser(me.user);
+        );
       setComponents(result.components);
       setCanManage(result.can_manage_catalog);
       setDefaultCurrency(result.default_currency);
@@ -148,7 +142,6 @@ export default function CatalogWorkspace() {
 
   return (
     <div className="app-page">
-      {user && <AppNav user={user} />}
       <main className="content-wrap catalog-workspace">
         <nav className="breadcrumbs" aria-label="Okruszki nawigacyjne"><Link href="/app/projects">Projekty</Link><span aria-hidden="true">/</span><span>Katalog komponentów</span></nav>
         <div className="page-heading project-heading"><div><p className="eyebrow">Katalog firmy</p><h1>Komponenty</h1><p className="intro">Wspólna lista części. Cena katalogowa nie zmienia wcześniejszych pozycji w projektach.</p></div><div className="project-list-actions"><label className="checkbox-line"><input checked={includeArchived} onChange={(event) => { setOffset(0); setIncludeArchived(event.target.checked); }} type="checkbox" />Pokaż zarchiwizowane</label>{canManage && <button className="button button-primary" onClick={() => { setEditingId(null); setDraft(emptyDraft(defaultCurrency)); setEditorOpen(true); }} type="button">+ Dodaj komponent</button>}</div></div>

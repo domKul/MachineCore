@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 
 import { apiErrorMessage, apiRequest } from "@/lib/api";
-import { AppNav, type AppUser } from "../../app-nav";
+import type { AppUser } from "../../app-nav";
 
 export default function AccountPage() {
   const router = useRouter();
@@ -50,7 +50,6 @@ export default function AccountPage() {
 
   return (
     <div className="app-page">
-      <AppNav user={user} />
       <main className="content-wrap narrow-content">
         <div className="page-heading">
           <div>

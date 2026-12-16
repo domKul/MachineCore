@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ChangeEvent, type CSSProperties, type FormEvent, useCallback, useEffect, useState } from "react";
 
-import { AppNav, type AppUser } from "@/app/app-nav";
+import type { AppUser } from "@/app/app-nav";
 import { apiErrorMessage, apiRequest, apiUpload } from "@/lib/api";
 import { notifyProjectTreeChanged } from "@/lib/project-tree-events";
 import { Modal } from "@/components/modal";
@@ -212,7 +212,6 @@ export default function FolderTasks({ projectId, folderId }: { projectId: string
 
   return (
     <div className="app-page">
-      <AppNav user={user} />
       <main className="content-wrap project-workspace-wrap">
         <nav aria-label="Okruszki nawigacyjne" className="breadcrumbs">
           <Link href="/app/projects">Projekty</Link><span aria-hidden="true">/</span>
