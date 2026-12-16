@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 
 import { AppNav, type AppUser } from "@/app/app-nav";
 import { apiErrorMessage, apiRequest, RequestError } from "@/lib/api";
+import { warehouseReturnPath } from "@/lib/warehouse-qr";
 import { UpdateAuthUserContext } from "@/lib/auth-user-context";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -23,7 +24,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       .catch((error: unknown) => {
         if (!active) return;
         if (error instanceof RequestError && ["permission_denied", "authentication_required"].includes(error.code)) {
-          router.replace("/login");
+          const next = warehouseReturnPath(window.location.pathname);
+          router.replace(next ? `/login?next=${encodeURIComponent(next)}` : "/login");
         } else {
           setLoadError(apiErrorMessage(error));
         }
@@ -33,7 +35,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (user?.must_change_password && pathname !== "/app/account") {
-      router.replace("/app/account");
+      const next = warehouseReturnPath(pathname);
+      router.replace(next ? `/app/account?next=${encodeURIComponent(next)}` : "/app/account");
     }
   }, [pathname, router, user?.must_change_password]);
 
@@ -42,7 +45,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return <main className="app-loading" role="status">Ładowanie konta…</main>;
   }
 
-  if (pathname === "/app/mode" || pathname === "/app/warehouse") return children;
+  if (pathname === "/app/mode" || pathname === "/app/warehouse" || pathname.startsWith("/app/warehouse/parts/")) return children;
 
   return (
     <UpdateAuthUserContext.Provider value={setUser}>

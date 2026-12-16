@@ -16,13 +16,16 @@
   },
   "dependencies": {
     "@xyflow/react": "12.12.1",
+    "@zxing/browser": "0.1.5",
     "next": "16.5.1",
+    "qrcode": "1.5.4",
     "react": "19.2.3",
     "react-dom": "19.2.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.1.17",
     "@types/node": "26.0.0",
+    "@types/qrcode": "1.5.5",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "eslint": "9.39.5",
