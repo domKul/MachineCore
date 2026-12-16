@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
-import { AppNav, type AppUser } from "@/app/app-nav";
+import type { AppUser } from "@/app/app-nav";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 
 type ProjectDetails = {
@@ -64,7 +64,6 @@ export default function ProjectEditor({ projectId }: { projectId: string }) {
 
   return (
     <div className="app-page">
-      <AppNav user={user} />
       <main className="content-wrap narrow-content">
         <nav aria-label="Okruszki nawigacyjne" className="breadcrumbs">
           <Link href="/app/projects">Projekty</Link><span aria-hidden="true">/</span>

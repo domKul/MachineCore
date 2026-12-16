@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { apiErrorMessage, apiRequest } from "@/lib/api";
-import { AppNav, type AppUser } from "../app-nav";
+import type { AppUser } from "../app-nav";
 
 type Organization = {
   id: string;
@@ -90,7 +90,6 @@ export default function AppHomePage() {
 
   return (
     <div className="app-page">
-      <AppNav user={user} />
       <main className="content-wrap">
         <div className="page-heading">
           <div>

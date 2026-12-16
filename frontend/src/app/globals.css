@@ -624,7 +624,9 @@ td { color: #d9e0ea; }
 .map-minimap-toggle:hover { background: #29384a; }
 
 /* Persistent dark workspace shell */
+.app-shell { min-height: 100vh; padding-left: 286px; }
 .app-page { min-height: 100vh; padding-left: 286px; }
+.app-shell > .app-page { padding-left: 0; }
 .app-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 20; width: 286px; display: flex; flex-direction: column; padding: 21px 14px 14px; overflow: hidden; border-right: 1px solid #252d37; background: #0e1218; color: #e7e9ed; }
 .sidebar-brand { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0 3px 24px; color: #f3f5f8; text-decoration: none; }
 .sidebar-brand > span:last-child { display: flex; flex-direction: column; gap: 3px; }
@@ -845,7 +847,7 @@ td { color: #d9e0ea; }
   .auth-map-project-copy strong { font-size: 9px; }
   .auth-map-project-progress { font-size: 9px; }
   .auth-login-page > .auth-card { width: 100%; justify-self: stretch; padding: 26px 20px; }
-  .app-page { padding-left: 0; }
+  .app-shell, .app-page { padding-left: 0; }
   .app-sidebar { width: min(310px, calc(100vw - 42px)); transform: translateX(-105%); transition: transform .24s cubic-bezier(.2,.8,.2,1); box-shadow: 22px 0 55px rgb(0 0 0 / 35%); }
   .app-sidebar.is-mobile-open { transform: translateX(0); }
   .mobile-sidebar-toggle { position: fixed; z-index: 30; top: 12px; left: 12px; width: 42px; height: 42px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 1px solid #344255; border-radius: 10px; background: #151d27; box-shadow: 0 5px 16px rgb(0 0 0 / 22%); cursor: pointer; }
