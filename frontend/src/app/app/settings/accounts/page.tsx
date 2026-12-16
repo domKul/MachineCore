@@ -19,6 +19,7 @@ type Account = {
   last_name: string;
   is_active: boolean;
   is_platform_admin: boolean;
+  can_delete: boolean;
   email_verified: boolean;
   must_change_password: boolean;
   memberships: Membership[];
@@ -181,8 +182,9 @@ function AccountEditor({ account, mutate, pending }: {
         </form>
       </section>
       <section className="account-editor-section">
-        <button className="button button-danger-quiet" onClick={() => setDeleteOpen(!deleteOpen)} type="button">Usuń konto permanentnie</button>
-        {deleteOpen && <form className="settings-form" onSubmit={(event) => {
+        {!account.can_delete && <p>Konta administratora są chronione przed trwałym usunięciem.</p>}
+        {account.can_delete && <button className="button button-danger-quiet" onClick={() => setDeleteOpen(!deleteOpen)} type="button">Usuń konto permanentnie</button>}
+        {account.can_delete && deleteOpen && <form className="settings-form" onSubmit={(event) => {
           event.preventDefault();
           void mutate(path, "DELETE", { confirmation_email: deleteEmail }, "Konto zostało trwale usunięte.");
         }}>

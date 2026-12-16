@@ -48,7 +48,7 @@ def test_suspension_blocks_login_and_invalidates_old_sessions(admin_client):
         {"email": target.email, "password": "a-strong-test-password"},
         format="json",
     )
-    assert login.status_code == 400
+    assert login.status_code == 403
     assert (
         admin_client.patch(
             f"{ACCOUNTS}{target.pk}/", {"is_active": True}, format="json"
@@ -138,3 +138,44 @@ def test_admin_can_change_company_role_and_reset_password(admin_client):
     assert user.must_change_password
     assert user.check_password("a-new-temporary-password")
     assert "password" not in response.json()["account"]
+
+
+def test_suspended_login_explains_status_only_with_correct_password(admin_client):
+    target = make_user("member@example.com")
+    assert (
+        admin_client.patch(
+            f"{ACCOUNTS}{target.pk}/", {"is_active": False}, format="json"
+        ).status_code
+        == 200
+    )
+    client = APIClient()
+    response = client.post(
+        "/api/v1/auth/login/",
+        {"email": target.email, "password": "a-strong-test-password"},
+        format="json",
+    )
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "account_inactive"
+    wrong = client.post(
+        "/api/v1/auth/login/",
+        {"email": target.email, "password": "wrong-password"},
+        format="json",
+    )
+    assert wrong.status_code == 400
+    assert wrong.json()["error"]["code"] == "invalid_credentials"
+
+
+def test_platform_admin_cannot_delete_another_admin(admin_client):
+    other = User.objects.create_superuser(
+        email="other@example.com", password="a-strong-other-password"
+    )
+    response = admin_client.delete(
+        f"{ACCOUNTS}{other.pk}/", {"confirmation_email": other.email}, format="json"
+    )
+    assert response.status_code == 400
+    assert User.objects.filter(pk=other.pk).exists()
+    listing = admin_client.get(ACCOUNTS).json()["accounts"]
+    assert (
+        next(account for account in listing if account["id"] == str(other.pk))["can_delete"]
+        is False
+    )

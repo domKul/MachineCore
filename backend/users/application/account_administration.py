@@ -133,6 +133,8 @@ def delete_account(*, actor, user_id, confirmation_email):
     _lock_accounts()
     require_platform_admin(User.objects.get(pk=actor.pk))
     target = User.objects.get(pk=user_id)
+    if target.is_staff or target.is_superuser:
+        raise ValidationError("Konta administratora nie można trwale usunąć.")
     _protect_admin(actor, target, active=False, platform_admin=False)
     if confirmation_email != target.email:
         raise ValidationError("Wpisz dokładny adres e-mail usuwanego konta.")

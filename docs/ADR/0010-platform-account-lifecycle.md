@@ -22,3 +22,9 @@ platformy. Trwałe usunięcie wymaga potwierdzenia adresem e-mail.
 
 Migracje zmieniają powiązania autorów na opcjonalne. Wdrożenie wymaga
 zweryfikowanej kopii bazy i plików zgodnie z procedurą operacyjną.
+
+## Ochrona administratorów
+
+Konta z uprawnieniami staff lub superuser są chronione przed trwałym usunięciem.
+Próba logowania zawieszonego konta z poprawnym hasłem wyświetla informację
+o nieaktywności. Błędne dane zachowują neutralny komunikat.

@@ -9,6 +9,7 @@ from django.contrib.auth import (
     logout,
     update_session_auth_hash,
 )
+from django.contrib.auth.hashers import check_password
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import JsonResponse
@@ -124,7 +125,16 @@ def login_view(request):
     if _rate_limited(request, scope="login", identity=email, limit=10, seconds=60):
         return _error(429, "rate_limited", "Zbyt wiele prób. Spróbuj ponownie później.")
     user = authenticate(request, username=email, password=payload.validated_data["password"])
-    if user is None or user.email_verified_at is None:
+    if user is None:
+        inactive = User.objects.filter(email=email, is_active=False).first()
+        if inactive and check_password(payload.validated_data["password"], inactive.password):
+            return _error(
+                403,
+                "account_inactive",
+                "Twoje konto jest nieaktywne. Skontaktuj się z administratorem platformy.",
+            )
+        return _error(400, "invalid_credentials", "Nieprawidłowy e-mail lub hasło.")
+    if user.email_verified_at is None:
         return _error(400, "invalid_credentials", "Nieprawidłowy e-mail lub hasło.")
     login(request, user)
     return JsonResponse({"user": _user_payload(user)})
