@@ -3,10 +3,10 @@
 import "@xyflow/react/dist/style.css";
 
 import {
-  Background, Controls, Handle, Position, ReactFlow,
+  Background, Handle, Position, ReactFlow, ViewportPortal,
   type Edge, type Node, type NodeProps, type ReactFlowInstance,
 } from "@xyflow/react";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { getConnectionSides } from "@/lib/project-map-layout";
 
@@ -49,10 +49,9 @@ type DemoNodeData = {
   kind: "project" | "folder";
   active: boolean;
   tasks: { title: string; done: boolean }[];
-  select: (id: string) => void;
-  toggleTask: (title: string) => void;
 };
 type DemoNode = Node<DemoNodeData, "demo">;
+const sequence = ["project", "mechanika", "naped", "automatyka", "dokumentacja"];
 
 function MapHandles({ folder }: { folder: boolean }) {
   const sides = [
@@ -65,7 +64,7 @@ function MapHandles({ folder }: { folder: boolean }) {
   </span>)}</>;
 }
 
-function DemoMapNode({ id, data }: NodeProps<DemoNode>) {
+function DemoMapNode({ data }: NodeProps<DemoNode>) {
   const completed = data.tasks.filter((task) => task.done).length;
   const percent = data.tasks.length ? Math.round(completed / data.tasks.length * 100) : 0;
   const status = percent === 100 ? "Ukończony" : percent ? "W trakcie" : "Nierozpoczęty";
@@ -75,51 +74,46 @@ function DemoMapNode({ id, data }: NodeProps<DemoNode>) {
       style={{ "--folder-accent": data.color } as CSSProperties}
     >
       <span className="map-node-kicker">{data.kind === "project" ? "Projekt" : "Folder"}</span>
-      <button
-        aria-pressed={data.active}
-        className="demo-map-node-title nodrag nopan"
-        onClick={(event) => { event.stopPropagation(); data.select(id); }}
-        type="button"
-      >{data.title}</button>
+      <strong className="demo-map-node-title">{data.title}</strong>
       <span className="map-node-progress">{percent}%{data.kind === "folder" ? ` · ${status}` : ""}</span>
       <span className="map-node-tasks">{completed}/{data.tasks.length} zadań</span>
       <span className="map-node-progress-track"><span style={{ width: `${percent}%` }} /></span>
-      {data.kind === "folder" && data.active && <div
-        className="map-node-task-list nodrag nopan"
-        onClick={(event) => event.stopPropagation()}
-        onPointerDown={(event) => event.stopPropagation()}
-      >
-        {data.tasks.map((task) => <label className={task.done ? "is-complete" : ""} key={task.title}>
-          <input type="checkbox" checked={task.done} onChange={() => data.toggleTask(task.title)} />
+      {data.kind === "folder" && data.active && <div className="map-node-task-list">
+        {data.tasks.map((task) => <div className={task.done ? "is-complete" : ""} key={task.title}>
+          <span className="demo-task-check">{task.done ? "✓" : "·"}</span>
           <span>{task.title}</span>
-        </label>)}
+        </div>)}
       </div>}
       <MapHandles folder={data.kind === "folder"} />
     </article>
   );
 }
 
+function DemoCursor({ position }: { position: { x: number; y: number } }) {
+  return <div className="demo-map-cursor" style={{ left: position.x + 65, top: position.y + 24 }}>
+    <span key={`${position.x}:${position.y}`} className="demo-map-cursor-ripple" />
+    <svg viewBox="0 0 20 24"><path d="M2 2 17 14l-7 1-3 7Z" fill="#ecf7ff" stroke="#14202c" strokeWidth="1.5" strokeLinejoin="round" /></svg>
+  </div>;
+}
+
 const nodeTypes = { demo: DemoMapNode };
-const sequence = ["project", "mechanika", "naped", "automatyka", "dokumentacja"];
 
 export function ProjectMapDemo() {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const flowRef = useRef<ReactFlowInstance<DemoNode, Edge> | null>(null);
-  const [compact, setCompact] = useState(false);
-  const manualRef = useRef(false);
+  const pausedRef = useRef(false);
   const stepRef = useRef(0);
+  const [compact, setCompact] = useState(false);
   const [selected, setSelected] = useState("project");
   const [playing, setPlaying] = useState(false);
-  const [changes, setChanges] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const section = sectionRef.current;
     if (!section || !("IntersectionObserver" in window)) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) setPlaying(false);
-      else if (!manualRef.current && !motion.matches) setPlaying(true);
+      setPlaying(entry.isIntersecting && !pausedRef.current && !motion.matches);
     }, { threshold: 0.2 });
     const onMotionChange = () => { if (motion.matches) setPlaying(false); };
     observer.observe(section);
@@ -133,32 +127,30 @@ export function ProjectMapDemo() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !("ResizeObserver" in window)) return;
-    const observer = new ResizeObserver(([entry]) => setCompact(entry.contentRect.width < 700));
+    const observer = new ResizeObserver(([entry]) => setCompact(entry.contentRect.width < 600));
     observer.observe(canvas);
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        void flowRef.current?.fitView({ padding: 0.14, maxZoom: 1 });
-      });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [compact]);
-
   const positions = useMemo<Record<string, { x: number; y: number }>>((): Record<string, { x: number; y: number }> => {
     if (compact) return {
-      project: { x: 0, y: -300 },
-      mechanika: { x: -190, y: 0 },
-      automatyka: { x: 190, y: 0 },
-      naped: { x: -190, y: 320 },
-      dokumentacja: { x: 190, y: 320 },
+      project: { x: 0, y: -290 },
+      mechanika: { x: -165, y: 0 },
+      automatyka: { x: 165, y: 0 },
+      naped: { x: -165, y: 310 },
+      dokumentacja: { x: 165, y: 310 },
     };
     return Object.fromEntries([
       [project.id, project.position],
       ...folders.map((folder) => [folder.id, folder.position] as const),
     ]);
+  }, [compact]);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      void flowRef.current?.fitView({ padding: 0.13, maxZoom: 1 });
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [compact]);
 
   useEffect(() => {
@@ -170,81 +162,67 @@ export function ProjectMapDemo() {
     return () => window.clearInterval(timer);
   }, [playing]);
 
-  const pause = useCallback(() => {
-    manualRef.current = true;
-    setPlaying(false);
-  }, []);
+  useEffect(() => {
+    const flow = flowRef.current;
+    if (!playing || !flow) return;
+    const point = positions[selected];
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const zoom = flow.getViewport().zoom;
+    void flow.setCenter(point.x * 0.12, point.y * 0.12, { zoom, duration: reduced ? 0 : 900 });
+  }, [playing, positions, selected]);
 
-  const select = useCallback((id: string) => {
-    pause();
-    setSelected((current) => current === id && id !== "project" ? "project" : id);
-  }, [pause]);
-
-  const toggleTask = useCallback((title: string) => {
-    pause();
-    const initial = folders.flatMap((folder) => folder.tasks).find((task) => task.title === title)?.done ?? false;
-    setChanges((current) => ({ ...current, [title]: !(current[title] ?? initial) }));
-  }, [pause]);
-
-  const nodes = useMemo<DemoNode[]>(() => {
-    const withChanges = (tasks: DemoNodeData["tasks"]) =>
-      tasks.map((task) => ({ ...task, done: changes[task.title] ?? task.done }));
-    return [
-      {
-        id: project.id, type: "demo", position: positions.project,
-        data: {
-          title: project.title, kind: "project", color: "#78a5ff",
-          active: selected === project.id,
-          tasks: withChanges(folders.flatMap((folder) => folder.tasks)),
-          select, toggleTask,
-        },
+  const nodes = useMemo<DemoNode[]>(() => [
+    {
+      id: project.id, type: "demo", position: positions.project,
+      data: {
+        title: project.title, kind: "project", color: "#78a5ff",
+        active: selected === project.id, tasks: folders.flatMap((folder) => folder.tasks),
       },
-      ...folders.map((folder): DemoNode => ({
-        id: folder.id, type: "demo", position: positions[folder.id],
-        data: {
-          title: folder.title, kind: "folder", color: folder.color,
-          active: selected === folder.id, tasks: withChanges(folder.tasks), select, toggleTask,
-        },
-      })),
-    ];
-  }, [changes, positions, select, selected, toggleTask]);
+    },
+    ...folders.map((folder): DemoNode => ({
+      id: folder.id, type: "demo", position: positions[folder.id],
+      data: {
+        title: folder.title, kind: "folder", color: folder.color,
+        active: selected === folder.id, tasks: folder.tasks,
+      },
+    })),
+  ], [positions, selected]);
 
   const edges = useMemo<Edge[]>(() => folders.map((folder) => {
-    const parent = folder.parent ? folders.find((item) => item.id === folder.parent)! : project;
-    const { sourceSide, targetSide } = getConnectionSides(positions[parent.id], positions[folder.id]);
+    const parentId = folder.parent ?? project.id;
+    const { sourceSide, targetSide } = getConnectionSides(positions[parentId], positions[folder.id]);
     return {
-      id: `${parent.id}-${folder.id}`,
-      source: parent.id, target: folder.id,
+      id: `${parentId}-${folder.id}`,
+      source: parentId, target: folder.id,
       sourceHandle: `source-${sourceSide}`, targetHandle: `target-${targetSide}`,
-      type: "smoothstep", animated: selected === folder.id,
+      type: "smoothstep", animated: playing && selected === folder.id,
       style: { stroke: folder.color, strokeWidth: selected === folder.id ? 3 : 2 },
       selectable: false,
     };
-  }), [positions, selected]);
+  }), [playing, positions, selected]);
 
   function togglePlayback() {
-    manualRef.current = true;
-    if (playing) setPlaying(false);
-    else {
+    pausedRef.current = playing;
+    if (!playing) {
       stepRef.current = 0;
       setSelected(sequence[0]);
-      setPlaying(true);
     }
+    setPlaying(!playing);
   }
 
   return (
     <section className="landing-map-demo" id="przeplyw" ref={sectionRef} aria-labelledby="map-demo-title">
       <div className="demo-heading">
         <div>
-          <p className="landing-eyebrow"><span /> INTERAKTYWNY PRZYKŁAD</p>
-          <h2 id="map-demo-title">Poznaj mapę projektu.</h2>
-          <p>Kliknij węzeł, aby zobaczyć jego zadania. Przesuwaj mapę i zmieniaj przybliżenie.</p>
+          <p className="landing-eyebrow"><span /> PRZYKŁADOWY PROJEKT</p>
+          <h2 id="map-demo-title">Mapa projektu w działaniu.</h2>
+          <p>Węzły, zadania i zależności w jednym widoku.</p>
         </div>
-        <button className="demo-play-button" onClick={togglePlayback} type="button">
-          <span aria-hidden="true">{playing ? "Ⅱ" : "▷"}</span> {playing ? "Wstrzymaj pokaz" : "Odtwórz pokaz"}
+        <button className="demo-play-button" onClick={togglePlayback} type="button" aria-label={playing ? "Wstrzymaj animację mapy" : "Odtwórz animację mapy"}>
+          <span aria-hidden="true">{playing ? "Ⅱ" : "▷"}</span> {playing ? "Pauza" : "Odtwórz"}
         </button>
       </div>
-      <div className="project-map-canvas landing-map-canvas" ref={canvasRef} onPointerDown={pause} onFocus={pause}>
+      <div className="project-map-canvas landing-map-canvas" ref={canvasRef} aria-hidden="true" inert>
         <ReactFlow<DemoNode>
           nodes={nodes}
           edges={edges}
@@ -252,22 +230,28 @@ export function ProjectMapDemo() {
           nodeTypes={nodeTypes}
           nodeOrigin={[0.5, 0.5]}
           fitView
-          fitViewOptions={{ padding: 0.12, maxZoom: 1 }}
+          fitViewOptions={{ padding: 0.13, maxZoom: 1 }}
           nodesDraggable={false}
           nodesConnectable={false}
+          nodesFocusable={false}
+          edgesFocusable={false}
           elementsSelectable={false}
-          deleteKeyCode={null}
+          panOnDrag={false}
+          panOnScroll={false}
           zoomOnScroll={false}
-          minZoom={0.25}
-          maxZoom={1.5}
-          onNodeClick={(_event, node) => select(node.id)}
-          aria-label="Przykładowa mapa projektu"
+          zoomOnPinch={false}
+          zoomOnDoubleClick={false}
+          preventScrolling={false}
+          deleteKeyCode={null}
+          minZoom={0.15}
+          maxZoom={1}
         >
           <Background color="#344356" gap={24} size={1} />
-          <Controls position="bottom-right" showInteractive={false} />
+          {playing && <ViewportPortal><DemoCursor position={positions[selected]} /></ViewportPortal>}
         </ReactFlow>
         <span className="demo-map-label">Dane przykładowe</span>
       </div>
+      <p className="demo-map-description">Przykładowa mapa pokazuje projekt Modernizacja linii, foldery Mechanika, Automatyka i Dokumentacja oraz podfolder Napęd główny.</p>
     </section>
   );
 }

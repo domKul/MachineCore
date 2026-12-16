@@ -93,7 +93,7 @@ export default function HomePage() {
             <p className="capability-index">01 / WIDOK PROJEKTU</p>
             <h3>Mapa, która pokazuje zależności.</h3>
             <p>Foldery, zadania i postęp projektu w jednym widoku, który możesz układać pod swój sposób pracy.</p>
-            <a className="capability-demo-link" href="#przeplyw">Wypróbuj mapę <span aria-hidden="true">↗</span></a>
+            <a className="capability-demo-link" href="#przeplyw">Zobacz pokaz mapy <span aria-hidden="true">↗</span></a>
           </article>
           <article className="landing-capability-card">
             <div className="capability-card-icon icon-blue">◈</div>
