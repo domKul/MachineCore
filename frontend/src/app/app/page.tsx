@@ -168,10 +168,13 @@ export default function AppHomePage() {
                 >
                   Otwórz firmę
                 </button>}
-                {user.is_platform_admin && <div className="company-card-actions">
-                  <button className="button button-quiet" disabled={pending} onClick={() => void setOrganizationActive(organization, !organization.is_active)} type="button">{organization.is_active ? "Archiwizuj" : "Przywróć"}</button>
-                  <button className="button button-danger-quiet" disabled={pending} onClick={() => void permanentlyDeleteOrganization(organization)} type="button">Usuń permanentnie</button>
-                </div>}
+                {user.is_platform_admin && <details className="company-management">
+                  <summary>Zarządzanie firmą</summary>
+                  <div className="company-card-actions">
+                    <button className="button button-quiet" disabled={pending} onClick={() => void setOrganizationActive(organization, !organization.is_active)} type="button">{organization.is_active ? "Archiwizuj" : "Przywróć"}</button>
+                    <button className="button button-danger-quiet" disabled={pending} onClick={() => void permanentlyDeleteOrganization(organization)} type="button">Usuń permanentnie</button>
+                  </div>
+                </details>}
               </article>
             ))}
           </section>

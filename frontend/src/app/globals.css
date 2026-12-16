@@ -1025,3 +1025,7 @@ td { color: #d9e0ea; }
 .sidebar-selection-actions p { width: 100%; color: #8995a4; font-size: 11px; }
 .sidebar-selection-actions button { padding: 6px 8px; border: 1px solid #354354; border-radius: 6px; background: #202a38; color: #e5e8ed; font-size: 11px; cursor: pointer; }
 .sidebar-selection-actions button.is-danger { color: #ffaaaa; border-color: #644347; }
+
+.company-management { width: 100%; }
+.company-management summary { width: fit-content; color: var(--muted); font-size: 12px; cursor: pointer; }
+.company-management .company-card-actions { margin-top: 10px; }

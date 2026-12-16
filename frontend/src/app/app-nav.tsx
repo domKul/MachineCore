@@ -182,12 +182,6 @@ export function AppNav({ user }: { user: AppUser }) {
   }, []);
 
   useEffect(() => {
-    if (user.must_change_password && pathname !== "/app/account") {
-      router.replace("/app/account");
-    }
-  }, [pathname, router, user.must_change_password]);
-
-  useEffect(() => {
     if (user.must_change_password) return;
     const timer = window.setTimeout(() => void refreshOrganizationScope(), 0);
     function organizationChanged() {

@@ -53,3 +53,5 @@ Secrets live in environment/secret storage, never Git or client bundles. Use lea
 ## Residual risks
 
 No design guarantees price extraction from every public page. Source terms, bot protections, layout changes, variant ambiguity and incomplete data can require manual entry. SSRF protection also depends on deployment egress controls. File scanning, backup encryption and key custody depend on selected services and operational ownership.
+
+After a successful forced password change, the response returns the updated session identity. The persistent application shell updates its user state before navigation, and the server middleware continues to enforce the password requirement. Company archive and deletion actions are inside a collapsed management section and retain their confirmation steps.
