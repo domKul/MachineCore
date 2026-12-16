@@ -4,12 +4,10 @@ from organizations.application.access import OrganizationContext
 from projects.models import Project, ProjectMembership
 
 ROLE_OWNER = "owner"
-ROLE_ADMIN = "admin"
-ROLE_PROJECT_MANAGER = "project_manager"
 ROLE_EDITOR = "editor"
 ROLE_OBSERVER = "observer"
-COMPANY_ROLES = {ROLE_OWNER, ROLE_ADMIN}
-PROJECT_ROLES = {ROLE_PROJECT_MANAGER, ROLE_EDITOR}
+COMPANY_ROLES = {ROLE_OWNER}
+PROJECT_ROLES = {ROLE_EDITOR}
 
 
 def project_membership_for(*, project: Project, user_id) -> ProjectMembership | None:
@@ -22,7 +20,7 @@ def can_manage_project(*, context: OrganizationContext, project: Project) -> boo
     if context.membership.role in COMPANY_ROLES:
         return True
     return (
-        context.membership.role == ROLE_PROJECT_MANAGER
+        context.membership.role == ROLE_EDITOR
         and project_membership_for(project=project, user_id=context.membership.user_id) is not None
     )
 
@@ -37,7 +35,7 @@ def can_edit_project_content(*, context: OrganizationContext, project: Project) 
 
 def require_project_manager(*, context: OrganizationContext, project: Project) -> None:
     if not can_manage_project(context=context, project=project):
-        raise PermissionDenied("Przypisz się do projektu lub poproś właściciela o dostęp.")
+        raise PermissionDenied("Przypisz się do projektu lub poproś administratora firmy o dostęp.")
     if project.is_archived:
         raise PermissionDenied("Zarchiwizowany projekt jest tylko do odczytu.")
 

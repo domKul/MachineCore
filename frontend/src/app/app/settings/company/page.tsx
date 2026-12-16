@@ -41,9 +41,7 @@ type Invitation = {
 type OrganizationList = { active_organization_id: string | null; organizations: Organization[] };
 
 const roles = [
-  ["admin", "Administrator firmy"],
-  ["project_manager", "Kierownik projektu"],
-  ["editor", "Edytor"],
+  ["editor", "Edytor projektu"],
   ["observer", "Obserwator"],
 ];
 
@@ -86,7 +84,7 @@ export default function CompanySettingsPage() {
       setLocale(active.locale);
       setTimezone(active.timezone);
       setCurrency(active.default_currency);
-      if (["owner", "admin"].includes(active.role)) {
+      if (active.role === "owner") {
         const [memberData, invitationData] = await Promise.all([
           apiRequest<{ members: Membership[] }>("/api/v1/organizations/active/members/"),
           apiRequest<{ invitations: Invitation[] }>("/api/v1/organizations/active/invitations/"),
@@ -221,7 +219,7 @@ export default function CompanySettingsPage() {
     return <main className="app-loading" role="status">Ładowanie ustawień firmy…</main>;
   }
 
-  const canManage = Boolean(organization && ["owner", "admin"].includes(organization.role));
+  const canManage = Boolean(organization && organization.role === "owner");
   const isOwner = organization?.role === "owner";
   const canManageOwner = isOwner || Boolean(user?.is_platform_admin);
 
@@ -261,6 +259,14 @@ export default function CompanySettingsPage() {
           </section>
         ) : (
           <>
+            <section className="panel" aria-labelledby="company-roles-title">
+              <h2 id="company-roles-title">Role i uprawnienia</h2>
+              <dl className="role-descriptions">
+                <div><dt>Administrator firmy</dt><dd>Zarządza ustawieniami firmy, zespołem i katalogiem. Tworzy, edytuje, archiwizuje i usuwa projekty oraz przydziela edytorów.</dd></div>
+                <div><dt>Edytor projektu</dt><dd>Edytuje przypisane istniejące projekty, foldery, zadania i materiały. Nie tworzy ani nie usuwa projektów i nie zarządza firmą.</dd></div>
+                <div><dt>Obserwator</dt><dd>Przegląda projekty i materiały firmy. Nie może wprowadzać zmian.</dd></div>
+              </dl>
+            </section>
             <section className="panel" aria-labelledby="company-info-title">
               <div className="section-heading">
                 <div>
@@ -286,7 +292,7 @@ export default function CompanySettingsPage() {
                     <input disabled={!canManage} id="company-currency" maxLength={3} onChange={(event) => setCurrency(event.target.value.toUpperCase())} required value={currency} />
                   </div>
                 </div>
-                {canManage ? <button className="button button-primary" disabled={pending} type="submit">Zapisz ustawienia</button> : <p className="form-hint">Tylko właściciel lub administrator może edytować firmę.</p>}
+                {canManage ? <button className="button button-primary" disabled={pending} type="submit">Zapisz ustawienia</button> : <p className="form-hint">Tylko administrator firmy może edytować ustawienia firmy.</p>}
               </form>
             </section>
 
@@ -405,15 +411,13 @@ export default function CompanySettingsPage() {
 }
 
 function roleChoices(isOwner: boolean): string[][] {
-  return isOwner ? [["owner", "Właściciel firmy"], ...roles] : roles;
+  return isOwner ? [["owner", "Administrator firmy"], ...roles] : roles;
 }
 
 function roleName(role: string) {
   const labels: Record<string, string> = {
-    owner: "Właściciel firmy",
-    admin: "Administrator firmy",
-    project_manager: "Kierownik projektu",
-    editor: "Edytor",
+    owner: "Administrator firmy",
+    editor: "Edytor projektu",
     observer: "Obserwator",
   };
   return labels[role] ?? role;

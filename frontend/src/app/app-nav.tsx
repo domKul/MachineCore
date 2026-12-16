@@ -57,9 +57,7 @@ function writeSessionExpandedFolders(organizationId: string, folders: Record<str
 }
 
 function roleLabel(role?: string) {
-  if (role === "owner") return "Właściciel";
-  if (role === "admin") return "Administrator";
-  if (role === "project_manager") return "Kierownik projektu";
+  if (role === "owner") return "Administrator firmy";
   return "Członek firmy";
 }
 
@@ -133,7 +131,7 @@ export function AppNav({ user }: { user: AppUser }) {
   const organizationRequestVersion = useRef(0);
   const companyMenuRef = useRef<HTMLDivElement>(null);
   const activeOrganization = organizations.find((organization) => organization.id === activeOrganizationId);
-  const canCreateProject = ["owner", "admin", "project_manager"].includes(activeOrganization?.role ?? "");
+  const canCreateProject = activeOrganization?.role === "owner";
 
   const loadProjects = useCallback(async () => {
     const requestVersion = ++projectRequestVersion.current;

@@ -58,7 +58,7 @@ def organization_list_view(request):
         if not include_archived:
             organization_query = organization_query.filter(is_active=True)
         organizations = [
-            {**OrganizationSummarySerializer(org).data, "role": OrganizationMembership.Role.ADMIN}
+            {**OrganizationSummarySerializer(org).data, "role": OrganizationMembership.Role.OWNER}
             for org in organization_query
         ]
         active_id = request.session.get("active_organization_id")

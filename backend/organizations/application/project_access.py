@@ -20,10 +20,7 @@ def active_project_member(*, organization_id, user_id) -> ProjectMemberOption | 
             is_active=True,
             organization__is_active=True,
             user__is_active=True,
-            role__in=[
-                OrganizationMembership.Role.PROJECT_MANAGER,
-                OrganizationMembership.Role.EDITOR,
-            ],
+            role=OrganizationMembership.Role.EDITOR,
         )
         .first()
     )
@@ -47,10 +44,7 @@ def list_project_member_options(
             is_active=True,
             organization__is_active=True,
             user__is_active=True,
-            role__in=[
-                OrganizationMembership.Role.PROJECT_MANAGER,
-                OrganizationMembership.Role.EDITOR,
-            ],
+            role=OrganizationMembership.Role.EDITOR,
         )
         .exclude(user_id__in=exclude_user_ids)
         .order_by("user__email")

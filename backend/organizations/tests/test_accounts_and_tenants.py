@@ -73,12 +73,12 @@ def test_invitation_is_hashed_single_use_and_activates_only_after_email_verifica
 def test_only_owner_can_be_demoted_and_last_owner_is_protected(owner_and_organization):
     owner, organization, membership = owner_and_organization
 
-    with pytest.raises(ValidationError, match="ostatniego właściciela"):
+    with pytest.raises(ValidationError, match="ostatniego administratora"):
         update_membership(
             organization=organization,
             actor=owner,
             membership_id=membership.id,
-            role=OrganizationMembership.Role.ADMIN,
+            role=OrganizationMembership.Role.EDITOR,
         )
 
 
@@ -89,7 +89,7 @@ def test_company_admin_cannot_assign_owner_role(owner_and_organization):
         email="admin@example.com", password="a-strong-password", is_active=True
     )
     OrganizationMembership.objects.create(
-        organization=organization, user=admin, role=OrganizationMembership.Role.ADMIN
+        organization=organization, user=admin, role=OrganizationMembership.Role.EDITOR
     )
     editor = User.objects.create_user(
         email="editor@example.com", password="a-strong-password", is_active=True
@@ -209,7 +209,7 @@ def test_platform_admin_can_switch_to_any_company_and_create_user(owner_and_orga
     assert switched.status_code == 200
     active = client.get("/api/v1/organizations/active/")
     assert active.status_code == 200
-    assert active.data["role"] == OrganizationMembership.Role.ADMIN
+    assert active.data["role"] == OrganizationMembership.Role.OWNER
 
     created = client.post(
         "/api/v1/organizations/active/members/",
