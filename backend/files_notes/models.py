@@ -29,7 +29,10 @@ class FileAsset(models.Model):
     sha256 = models.CharField(max_length=64)
     state = models.CharField(max_length=16, choices=State.choices, default=State.AVAILABLE)
     uploaded_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="uploaded_files"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="uploaded_files",
     )
     uploaded_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
@@ -53,7 +56,10 @@ class FileAttachment(models.Model):
         "projects.Task", on_delete=models.CASCADE, related_name="file_attachments"
     )
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="file_attachments_created"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="file_attachments_created",
     )
     created_at = models.DateTimeField(default=timezone.now, editable=False)
 
@@ -74,7 +80,7 @@ class Note(models.Model):
     title = models.CharField(max_length=200)
     content = models.TextField()
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="notes_created"
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="notes_created"
     )
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
@@ -95,7 +101,7 @@ class Link(models.Model):
     description = models.TextField(blank=True)
     url = models.URLField(max_length=2048)
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="links_created"
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="links_created"
     )
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)

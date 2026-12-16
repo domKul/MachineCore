@@ -470,6 +470,7 @@ export function AppNav({ user }: { user: AppUser }) {
             <summary><span><i aria-hidden="true">⚙</i> Ustawienia</span><span className="sidebar-menu-chevron" /></summary>
             <div className="sidebar-menu-items">
               <Link href="/app/settings/company" onClick={() => setMobileOpen(false)}>Firma i zespół</Link>
+              {user.is_platform_admin && <Link href="/app/settings/accounts" onClick={() => setMobileOpen(false)}>Konta i uprawnienia</Link>}
             </div>
           </details>
           <details className="sidebar-menu-group">

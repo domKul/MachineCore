@@ -135,13 +135,14 @@ export default function AppHomePage() {
 
   return (
     <div className="app-page">
-      <main className="content-wrap">
-        <div className="page-heading">
+      <main className="content-wrap company-directory">
+        <div className="page-heading company-directory-heading">
           <div>
             <p className="eyebrow">Przestrzeń robocza</p>
             <h1>Twoje firmy</h1>
-            <p className="intro">Wybierz firmę, aby przejść do jej ustawień i zespołu.</p>
+            <p className="intro">Wybierz firmę, aby przejść do jej przestrzeni roboczej.</p>
           </div>
+          {user.is_platform_admin && <Link className="button button-secondary" href="/app/settings/accounts">Konta i uprawnienia</Link>}
         </div>
 
         {error && <p className="form-error" role="alert">{error}</p>}

@@ -37,7 +37,10 @@ class Component(models.Model):
     documentation_url = models.URLField(max_length=2048, blank=True)
     is_archived = models.BooleanField(default=False)
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="components_created"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="components_created",
     )
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
@@ -79,7 +82,10 @@ class FolderComponent(models.Model):
     item_url = models.URLField(max_length=2048, blank=True)
     is_archived = models.BooleanField(default=False)
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="folder_components_created"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="folder_components_created",
     )
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
@@ -127,7 +133,10 @@ class PriceHistory(models.Model):
     source = models.CharField(max_length=16, choices=Source.choices, default=Source.MANUAL)
     source_url = models.URLField(max_length=2048, blank=True)
     actor = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="price_history_created"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="price_history_created",
     )
     created_at = models.DateTimeField(default=timezone.now, editable=False)
 

@@ -150,6 +150,8 @@ def accept_invitation(
         raise ValidationError("Firma nie jest aktywna.")
 
     user = UserModel.objects.filter(email=invitation.email).first()
+    if user is not None and user.is_suspended:
+        raise ValidationError("Konto jest wyłączone. Skontaktuj się z administratorem.")
     if user is not None and user.is_active and user.email_verified_at:
         if actor is None or actor.pk != user.pk:
             raise PermissionDenied("Zaloguj się na adres wskazany w zaproszeniu.")
@@ -222,6 +224,8 @@ def verify_email(*, token: str) -> User:
         raise ValidationError("Link potwierdzający jest nieprawidłowy lub wygasł.")
 
     user = UserModel.objects.select_for_update().get(pk=verification.user_id)
+    if user.is_suspended:
+        raise ValidationError("Konto jest wyłączone. Skontaktuj się z administratorem.")
     invitation = (
         OrganizationInvitation.objects.select_for_update()
         .filter(claimed_by=user, accepted_at__isnull=True)
