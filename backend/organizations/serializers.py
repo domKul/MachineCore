@@ -52,6 +52,10 @@ class OrganizationStatusSerializer(serializers.Serializer):
     is_active = serializers.BooleanField()
 
 
+class CompanyPurgeSerializer(serializers.Serializer):
+    confirmation_name = serializers.CharField(trim_whitespace=False, max_length=200)
+
+
 class PlatformOrganizationCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=200, trim_whitespace=True)
     owner_email = serializers.EmailField(required=False, allow_blank=True)

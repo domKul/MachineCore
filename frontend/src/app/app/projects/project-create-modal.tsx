@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Modal } from "@/components/modal";
 import { FOLDER_COLORS, FolderColorPicker } from "@/components/folder-color-picker";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { notifyProjectsChanged } from "@/lib/project-tree-events";
 
 type FolderDraft = { key: number; parentKey: number | null; name: string; description: string; color: string };
 
@@ -52,6 +53,7 @@ export function ProjectCreateModal({ open, onClose }: { open: boolean; onClose: 
           })),
         }),
       });
+      notifyProjectsChanged();
       onClose();
       router.push(`/app/projects/${result.project.id}`);
     } catch (requestError) {

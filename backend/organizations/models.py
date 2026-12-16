@@ -25,6 +25,18 @@ class Organization(models.Model):
         return self.name
 
 
+class CompanyPurgeRecord(models.Model):
+    organization_id = models.UUIDField(unique=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="company_purges",
+    )
+    storage_cleared = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=django_timezone.now, editable=False)
+
+
 class OrganizationMembership(models.Model):
     class Role(models.TextChoices):
         OWNER = "owner", "Właściciel firmy"
