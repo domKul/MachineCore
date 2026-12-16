@@ -15,18 +15,18 @@ type Part = {
 
 export default function WarehousePartPage() {
   const { partId } = useParams<{ partId: string }>();
+  return <WarehousePartDetails key={partId} partId={partId} />;
+}
+
+function WarehousePartDetails({ partId }: { partId: string }) {
+  const validId = Boolean(warehousePartPath(partId));
   const [part, setPart] = useState<Part | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    setPart(null);
-    setError("");
-    if (!warehousePartPath(partId)) {
-      setError("Nieprawidłowy identyfikator części.");
-      return () => controller.abort();
-    }
+    if (!validId) return () => controller.abort();
     apiRequest<Part>(`/api/v1/components/${partId}/`, { signal: controller.signal })
       .then(data => {
         if (controller.signal.aborted) return;
@@ -37,7 +37,7 @@ export default function WarehousePartPage() {
         if (!controller.signal.aborted) setError(apiErrorMessage(reason));
       });
     return () => controller.abort();
-  }, [partId, attempt]);
+  }, [partId, attempt, validId]);
 
   return <main className="warehouse-view">
     <header>
@@ -45,10 +45,10 @@ export default function WarehousePartPage() {
       <Link className="button button-quiet" href="/app/warehouse">Wróć do magazynu</Link>
     </header>
     <p className="eyebrow">Magazyn · Szczegóły części</p>
-    {error ? <>
+    {error || !validId ? <>
       <h1>Nie można otworzyć części</h1>
-      <p className="form-error" role="alert">{error}</p>
-      <button className="button button-secondary" onClick={() => setAttempt(value => value + 1)}>Spróbuj ponownie</button>
+      <p className="form-error" role="alert">{error || "Nieprawidłowy identyfikator części."}</p>
+      <button className="button button-secondary" onClick={() => { setError(""); setPart(null); setAttempt(value => value + 1); }}>Spróbuj ponownie</button>
     </> : !part ? <p role="status">Ładowanie części…</p> : <>
       <h1>{part.name}</h1>
       <section className="warehouse-part-info">
