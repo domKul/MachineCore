@@ -45,6 +45,7 @@ def account_payload(user):
         "last_name": user.last_name,
         "is_active": user.is_active,
         "is_platform_admin": user.is_staff and user.is_superuser,
+        "can_delete": not (user.is_staff or user.is_superuser),
         "email_verified": user.email_verified_at is not None,
         "must_change_password": user.must_change_password,
         "memberships": [

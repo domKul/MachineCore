@@ -63,3 +63,7 @@ Wyłączenie członkostwa odbiera dostęp wyłącznie do wskazanej firmy. Trwał
 usunięcie konta jest dostępne administratorowi platformy i wymaga potwierdzenia
 adresu e-mail. Dane projektowe pozostają zachowane, a odwołania do autora są
 usuwane. Szczegóły opisuje ADR 0010.
+
+Komunikat o zawieszeniu konta jest ujawniany po poprawnym sprawdzeniu hasła.
+Pozostałe nieudane próby zachowują neutralny komunikat i limit prób.
+Konta z uprawnieniami staff lub superuser nie podlegają trwałemu usunięciu.
