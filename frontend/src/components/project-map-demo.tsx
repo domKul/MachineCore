@@ -147,15 +147,18 @@ export function ProjectMapDemo() {
     return () => window.cancelAnimationFrame(frame);
   }, [compact]);
 
-  const positions = useMemo<Record<string, { x: number; y: number }>>(() => compact ? {
-    project: { x: 0, y: -300 },
-    mechanika: { x: -190, y: 0 },
-    automatyka: { x: 190, y: 0 },
-    naped: { x: -190, y: 320 },
-    dokumentacja: { x: 190, y: 320 },
-  } : {
-    project: project.position,
-    ...Object.fromEntries(folders.map((folder) => [folder.id, folder.position])),
+  const positions = useMemo<Record<string, { x: number; y: number }>>((): Record<string, { x: number; y: number }> => {
+    if (compact) return {
+      project: { x: 0, y: -300 },
+      mechanika: { x: -190, y: 0 },
+      automatyka: { x: 190, y: 0 },
+      naped: { x: -190, y: 320 },
+      dokumentacja: { x: 190, y: 320 },
+    };
+    return Object.fromEntries([
+      [project.id, project.position],
+      ...folders.map((folder) => [folder.id, folder.position] as const),
+    ]);
   }, [compact]);
 
   useEffect(() => {
