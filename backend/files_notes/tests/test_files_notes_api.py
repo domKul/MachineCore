@@ -305,7 +305,7 @@ def test_move_and_task_attachment_require_same_company_folder_and_write_role(wor
 
 
 @pytest.mark.django_db
-def test_unassigned_project_manager_can_read_but_cannot_write_files(workspace):
+def test_unassigned_editor_can_read_but_cannot_write_files(workspace):
     _owner, organization, _project, folder, _second, client, storage_root = workspace
     with override_settings(FILE_STORAGE_ROOT=storage_root):
         uploaded = client.post(
@@ -318,7 +318,7 @@ def test_unassigned_project_manager_can_read_but_cannot_write_files(workspace):
         OrganizationMembership.objects.create(
             organization=organization,
             user=manager,
-            role=OrganizationMembership.Role.PROJECT_MANAGER,
+            role=OrganizationMembership.Role.EDITOR,
         )
         manager_client = APIClient()
         manager_client.force_authenticate(manager)

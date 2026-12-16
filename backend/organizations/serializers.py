@@ -133,8 +133,6 @@ class CompanyUserCreateSerializer(serializers.Serializer):
     role = serializers.ChoiceField(
         choices=[
             OrganizationMembership.Role.OWNER,
-            OrganizationMembership.Role.ADMIN,
-            OrganizationMembership.Role.PROJECT_MANAGER,
             OrganizationMembership.Role.EDITOR,
             OrganizationMembership.Role.OBSERVER,
         ]

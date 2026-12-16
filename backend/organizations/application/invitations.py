@@ -73,7 +73,9 @@ def create_invitation(
         and not initial_platform_owner_invitation
         and actor_membership.role != OrganizationMembership.Role.OWNER
     ):
-        raise PermissionDenied("Tylko właściciel może zapraszać kolejnych właścicieli.")
+        raise PermissionDenied(
+            "Tylko administrator firmy może zapraszać kolejnych administratorów."
+        )
 
     existing_membership = OrganizationMembership.objects.filter(
         organization=organization, user__email=normalized_email, is_active=True

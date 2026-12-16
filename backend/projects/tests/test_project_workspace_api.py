@@ -324,59 +324,32 @@ def test_progress_is_weighted_by_active_tasks_and_archived_folders_are_excluded(
 
 
 @pytest.mark.django_db
-def test_project_manager_and_editor_are_scoped_to_assigned_projects(owner_workspace):
+def test_editor_can_modify_only_assigned_existing_projects(owner_workspace):
     owner, organization = owner_workspace
     owner_client = authenticated_client(owner, organization)
     response = create_project(owner_client)
-    project_id = response.json()["project"]["id"]
-    project = Project.objects.get(pk=project_id)
-
-    manager = User.objects.create_user(
-        email="manager@example.com", password="a-strong-password", is_active=True
-    )
-    OrganizationMembership.objects.create(
-        organization=organization,
-        user=manager,
-        role=OrganizationMembership.Role.PROJECT_MANAGER,
-    )
+    project = Project.objects.get(pk=response.json()["project"]["id"])
     editor = User.objects.create_user(
         email="editor@example.com", password="a-strong-password", is_active=True
     )
     OrganizationMembership.objects.create(
-        organization=organization,
-        user=editor,
-        role=OrganizationMembership.Role.EDITOR,
+        organization=organization, user=editor, role=OrganizationMembership.Role.EDITOR
     )
-    manager_client = authenticated_client(manager, organization)
-    editor_client = authenticated_client(editor, organization)
-
-    assert manager_client.get(f"/api/v1/projects/{project_id}/").status_code == 200
-    denied = manager_client.post(
-        f"/api/v1/projects/{project_id}/folders/", {"name": "Zablokowany"}, format="json"
-    )
-    assert denied.status_code == 403
-
-    ProjectMembership.objects.create(organization=organization, project=project, user=manager)
-    folder = Folder.objects.create(
-        organization=organization,
-        project=project,
-        name="Przydzielony",
-        created_by=owner,
-    )
+    client = authenticated_client(editor, organization)
+    assert client.get(f"/api/v1/projects/{project.id}/").status_code == 200
+    assert client.post(
+        f"/api/v1/projects/{project.id}/folders/", {"name": "Bez dostępu"}, format="json"
+    ).status_code == 403
     ProjectMembership.objects.create(organization=organization, project=project, user=editor)
-
-    managed_folder = manager_client.post(
-        f"/api/v1/projects/{project_id}/folders/", {"name": "Nowy"}, format="json"
-    )
-    assert managed_folder.status_code == 201
-    created_task = editor_client.post(
-        f"/api/v1/projects/folders/{folder.id}/tasks/", {"title": "Kontrola"}, format="json"
-    )
-    assert created_task.status_code == 201
-    denied_structure = editor_client.post(
-        f"/api/v1/projects/{project_id}/folders/", {"name": "Struktura"}, format="json"
-    )
-    assert denied_structure.status_code == 403
+    assert client.post(
+        f"/api/v1/projects/{project.id}/folders/", {"name": "Nowy"}, format="json"
+    ).status_code == 201
+    assert create_project(client).status_code == 403
+    assert client.post(
+        "/api/v1/projects/lifecycle/",
+        {"project_ids": [str(project.id)], "action": "archive"},
+        format="json",
+    ).status_code == 403
 
 
 @pytest.mark.django_db
@@ -576,3 +549,29 @@ def test_project_delete_cleans_only_its_files_and_costs(owner_workspace, setting
     assert not path.exists()
     assert Component.objects.filter(pk=component.id).exists()
     assert ProjectPurgeRecord.objects.get(project_id=project_id).storage_cleared
+
+
+@pytest.mark.django_db
+def test_observer_is_read_only_even_when_project_membership_exists(owner_workspace):
+    owner, organization = owner_workspace
+    owner_client = authenticated_client(owner, organization)
+    project = Project.objects.get(pk=create_project(owner_client).json()["project"]["id"])
+    observer = User.objects.create_user(
+        email="observer@example.com", password="a-strong-password", is_active=True
+    )
+    OrganizationMembership.objects.create(
+        organization=organization, user=observer, role=OrganizationMembership.Role.OBSERVER
+    )
+    ProjectMembership.objects.create(organization=organization, project=project, user=observer)
+    client = authenticated_client(observer, organization)
+    result = client.get(f"/api/v1/projects/{project.id}/")
+    assert result.status_code == 200
+    assert result.json()["permissions"]["edit_content"] is False
+    assert result.json()["permissions"]["manage_project"] is False
+    assert client.patch(
+        f"/api/v1/projects/{project.id}/", {"name": "Zmieniony"}, format="json"
+    ).status_code == 403
+    assert create_project(client).status_code == 403
+    assert client.post(
+        f"/api/v1/projects/{project.id}/folders/", {"name": "Nowy"}, format="json"
+    ).status_code == 403

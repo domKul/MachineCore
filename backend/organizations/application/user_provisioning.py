@@ -14,6 +14,8 @@ def create_company_user(
 ) -> OrganizationMembership:
     if not actor.is_platform_admin:
         raise PermissionDenied("Brak uprawnień do tworzenia kont użytkowników.")
+    if role not in OrganizationMembership.Role.values:
+        raise ValidationError({"role": "Nieprawidłowa rola firmy."})
     normalized_email = User.objects.normalize_email(email)
     if User.objects.filter(email=normalized_email).exists():
         raise ValidationError({"email": "Konto z tym adresem e-mail już istnieje."})

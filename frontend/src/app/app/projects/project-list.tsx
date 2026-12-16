@@ -101,7 +101,7 @@ export default function ProjectList() {
     finally { setPending(false); }
   }
 
-  const canCreate = ["owner", "admin", "project_manager"].includes(companyRole);
+  const canCreate = companyRole === "owner";
 
   if (!user) {
     return (

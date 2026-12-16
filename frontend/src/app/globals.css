@@ -1120,3 +1120,8 @@ td { color: #d9e0ea; }
   .account-card-toggle { flex-wrap: wrap; }
   .account-membership select { width: 100%; }
 }
+
+.role-descriptions { display: grid; gap: 12px; margin: 14px 0 0; }
+.role-descriptions > div { padding: 12px 14px; border: 1px solid var(--line); border-radius: 9px; }
+.role-descriptions dt { color: var(--ink); font-weight: 700; }
+.role-descriptions dd { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }

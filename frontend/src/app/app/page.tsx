@@ -231,10 +231,8 @@ export default function AppHomePage() {
 
 function roleLabel(role: string) {
   const labels: Record<string, string> = {
-    owner: "Właściciel firmy",
-    admin: "Administrator firmy",
-    project_manager: "Kierownik projektu",
-    editor: "Edytor",
+    owner: "Administrator firmy",
+    editor: "Edytor projektu",
     observer: "Obserwator",
   };
   return labels[role] ?? role;

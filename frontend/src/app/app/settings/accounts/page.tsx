@@ -26,10 +26,8 @@ type Account = {
 };
 
 const roles = [
-  ["owner", "Właściciel firmy"],
-  ["admin", "Administrator firmy"],
-  ["project_manager", "Kierownik projektu"],
-  ["editor", "Edytor"],
+  ["owner", "Administrator firmy"],
+  ["editor", "Edytor projektu"],
   ["observer", "Obserwator"],
 ];
 

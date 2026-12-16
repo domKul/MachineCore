@@ -39,10 +39,8 @@ class CompanyPurgeRecord(models.Model):
 
 class OrganizationMembership(models.Model):
     class Role(models.TextChoices):
-        OWNER = "owner", "Właściciel firmy"
-        ADMIN = "admin", "Administrator firmy"
-        PROJECT_MANAGER = "project_manager", "Kierownik projektu"
-        EDITOR = "editor", "Edytor"
+        OWNER = "owner", "Administrator firmy"
+        EDITOR = "editor", "Edytor projektu"
         OBSERVER = "observer", "Obserwator"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

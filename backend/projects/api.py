@@ -183,7 +183,7 @@ def project_list_create_view(request):
                         "progress_percent": round(completed * 100 / total) if total else 0,
                     },
                     "permissions": {
-                        "manage_lifecycle": can_manage_project(context=context, project=project),
+                        "manage_lifecycle": context.membership.role in COMPANY_ROLES,
                         "delete_project": context.membership.role in COMPANY_ROLES,
                         "manage_project": can_manage_project(context=context, project=project)
                         and not project.is_archived,

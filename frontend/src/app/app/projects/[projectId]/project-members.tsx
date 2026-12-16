@@ -13,8 +13,7 @@ type MemberResponse = { members: ProjectMember[]; candidates: Candidate[] };
 type ProjectResponse = { project: { name: string }; permissions: { manage_members: boolean } };
 
 const roleLabels: Record<string, string> = {
-  project_manager: "Kierownik projektu",
-  editor: "Edytor",
+  editor: "Edytor projektu",
 };
 
 export default function ProjectMembers({ projectId }: { projectId: string }) {
@@ -98,7 +97,7 @@ export default function ProjectMembers({ projectId }: { projectId: string }) {
           <Link href="/app/projects">Projekty</Link><span aria-hidden="true">/</span>
           <Link href={`/app/projects/${projectId}`}>{projectName || "Projekt"}</Link><span aria-hidden="true">/</span><span>Dostęp</span>
         </nav>
-        <div className="page-heading"><div><p className="eyebrow">Uprawnienia</p><h1>Dostęp do projektu</h1><p className="intro">Przypisz kierowników i edytorów należących do tej firmy.</p></div></div>
+        <div className="page-heading"><div><p className="eyebrow">Uprawnienia</p><h1>Dostęp do projektu</h1><p className="intro">Przypisz edytorów należących do tej firmy.</p></div></div>
         {error && <p className="form-error" role="alert">{error}</p>}
         {notice && <p className="notice" role="status">{notice}</p>}
         <section className="panel project-create-panel">
@@ -130,7 +129,7 @@ export default function ProjectMembers({ projectId }: { projectId: string }) {
                 </li>
               ))}
             </ul>
-          ) : <p className="empty-message">Do projektu nie przypisano jeszcze kierowników ani edytorów.</p>}
+          ) : <p className="empty-message">Do projektu nie przypisano jeszcze edytorów.</p>}
         </section>
         <Link className="subtle-link" href={`/app/projects/${projectId}`}>Wróć do mapy projektu</Link>
       </main>

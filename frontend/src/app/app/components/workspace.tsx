@@ -148,7 +148,7 @@ export default function CatalogWorkspace() {
         {error && <p className="form-error" role="alert">{error}</p>}
         {notice && <p className="notice" role="status">{notice}</p>}
         <section className="catalog-toolbar"><label htmlFor="catalog-search">Szukaj po nazwie, producencie, numerze lub dostawcy</label><input id="catalog-search" onChange={(event) => { setOffset(0); setSearch(event.target.value); }} placeholder="np. serwomotor, ACME, M-104" value={search} /></section>
-        {!canManage && <p className="notice">Katalog możesz przeglądać. Właściciel lub administrator firmy zarządza jego wspólnymi pozycjami.</p>}
+        {!canManage && <p className="notice">Katalog możesz przeglądać. Administrator firmy zarządza jego wspólnymi pozycjami.</p>}
         {components.length || editorOpen ? <section aria-label="Komponenty katalogu" className="catalog-table-scroll"><form onSubmit={saveComponent}><table className="catalog-table">
           <thead><tr><th>Komponent</th><th>Dostawca</th><th>Cena / podstawa</th><th>Szczegóły</th><th>Akcje</th></tr></thead>
           <tbody>

@@ -38,7 +38,7 @@ def _protect_owners(target):
             .exclude(user=target)
             .exists()
         ):
-            raise ValidationError("Najpierw wyznacz innego aktywnego właściciela każdej firmy.")
+            raise ValidationError("Najpierw wyznacz innego aktywnego administratora każdej firmy.")
 
 
 def _protect_admin(actor, target, *, active, platform_admin):

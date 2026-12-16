@@ -30,7 +30,7 @@ def update_membership(
     if not actor.is_platform_admin and (
         actor_membership is None
         or actor_membership.role
-        not in {OrganizationMembership.Role.OWNER, OrganizationMembership.Role.ADMIN}
+        != OrganizationMembership.Role.OWNER
     ):
         raise PermissionDenied("Brak uprawnień do zarządzania członkami firmy.")
     managing_owner = (
@@ -43,7 +43,7 @@ def update_membership(
         and actor_membership.role != OrganizationMembership.Role.OWNER
         and managing_owner
     ):
-        raise PermissionDenied("Tylko właściciel może zarządzać rolą właściciela firmy.")
+        raise PermissionDenied("Tylko administrator firmy może zarządzać rolami.")
 
     changes = []
     if role is not None:
@@ -86,4 +86,4 @@ def _ensure_another_active_owner(target: OrganizationMembership) -> None:
         .exists()
     )
     if not other_owner_exists:
-        raise ValidationError("Nie można usunąć ani zdegradować ostatniego właściciela firmy.")
+        raise ValidationError("Nie można usunąć ani zdegradować ostatniego administratora firmy.")

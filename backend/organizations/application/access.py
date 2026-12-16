@@ -23,7 +23,7 @@ def membership_for(user: User, organization_id):
                 organization_id=organization.id,
                 user=user,
                 user_id=user.pk,
-                role=OrganizationMembership.Role.ADMIN,
+                role=OrganizationMembership.Role.OWNER,
                 is_active=True,
             )
     try:
@@ -49,8 +49,5 @@ def require_active_context(request) -> OrganizationContext:
 def require_company_admin(context: OrganizationContext) -> None:
     if context.membership.user.is_platform_admin:
         return
-    if context.membership.role not in {
-        OrganizationMembership.Role.OWNER,
-        OrganizationMembership.Role.ADMIN,
-    }:
-        raise PermissionDenied("Tylko właściciel lub administrator firmy może wykonać tę operację.")
+    if context.membership.role != OrganizationMembership.Role.OWNER:
+        raise PermissionDenied("Tylko administrator firmy może wykonać tę operację.")

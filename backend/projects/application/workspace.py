@@ -12,8 +12,6 @@ from organizations.application.project_access import active_project_member
 from projects.application.authorization import (
     COMPANY_ROLES,
     PROJECT_ROLES,
-    ROLE_PROJECT_MANAGER,
-    can_manage_project,
     require_project_editor,
     require_project_manager,
 )
@@ -97,9 +95,9 @@ def create_project_with_folders(
     *, context: OrganizationContext, name: str, description: str = "", folders: list[dict]
 ) -> Project:
     role = context.membership.role
-    if role not in COMPANY_ROLES | {ROLE_PROJECT_MANAGER}:
+    if role not in COMPANY_ROLES:
         raise PermissionDenied(
-            "Tylko właściciel, administrator lub kierownik utworzy projekt."
+            "Tylko administrator firmy może utworzyć projekt."
         )
     project = Project.objects.create(
         organization=context.organization,
@@ -170,10 +168,8 @@ def update_project(*, context: OrganizationContext, project: Project, name=None,
 
 @transaction.atomic
 def set_project_archived(*, context: OrganizationContext, project: Project, archived: bool):
-    if context.membership.role not in COMPANY_ROLES and not can_manage_project(
-        context=context, project=project
-    ):
-        raise PermissionDenied("Przypisz się do projektu lub poproś właściciela o dostęp.")
+    if context.membership.role not in COMPANY_ROLES:
+        raise PermissionDenied("Tylko administrator firmy może archiwizować i przywracać projekty.")
     if project.is_archived == archived:
         return project
     project.is_archived = archived
@@ -466,7 +462,7 @@ def assign_project_member(
 ) -> ProjectMembership:
     if context.membership.role not in COMPANY_ROLES:
         raise PermissionDenied(
-            "Tylko właściciel lub administrator przypisuje członków."
+            "Tylko administrator przypisuje członków."
         )
     if project.is_archived:
         raise PermissionDenied("Nie można przypisać członka do zarchiwizowanego projektu.")
@@ -474,7 +470,7 @@ def assign_project_member(
         organization_id=project.organization_id, user_id=user_id
     )
     if organization_membership is None:
-        raise ValidationError({"user_id": "Wybierz aktywnego kierownika lub edytora tej firmy."})
+        raise ValidationError({"user_id": "Wybierz aktywnego edytora tej firmy."})
     membership, _created = ProjectMembership.objects.update_or_create(
         organization=project.organization,
         project=project,
@@ -495,7 +491,7 @@ def assign_project_member(
 @transaction.atomic
 def remove_project_member(*, context: OrganizationContext, project: Project, membership_id):
     if context.membership.role not in COMPANY_ROLES:
-        raise PermissionDenied("Tylko właściciel lub administrator firmy może usuwać przypisania.")
+        raise PermissionDenied("Tylko administrator firmy może usuwać przypisania.")
     try:
         membership = ProjectMembership.objects.select_for_update().get(
             id=membership_id, organization=project.organization, project=project, is_active=True
