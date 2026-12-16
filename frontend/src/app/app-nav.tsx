@@ -8,7 +8,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { OrganizationMark } from "@/components/organization-mark";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 import { ORGANIZATION_CHANGED_EVENT, notifyOrganizationChanged } from "@/lib/organization-events";
-import { PROJECT_TREE_REFRESH_EVENT } from "@/lib/project-tree-events";
+import { PROJECTS_CHANGED_EVENT, PROJECT_TREE_REFRESH_EVENT } from "@/lib/project-tree-events";
 import { ProjectCreateModal } from "@/app/app/projects/project-create-modal";
 
 export type AppUser = {
@@ -139,7 +139,6 @@ export function AppNav({ user }: { user: AppUser }) {
       setLoadingProjects(false);
       return;
     }
-    setLoadingProjects(true);
     try {
       const result = await apiRequest<{ projects: Project[] }>(
         `/api/v1/projects/${includeArchived ? "?include_archived=true" : ""}`,
@@ -240,6 +239,12 @@ export function AppNav({ user }: { user: AppUser }) {
       }
     }
   }, []);
+
+  useEffect(() => {
+    function projectsChanged() { void loadProjects(); }
+    window.addEventListener(PROJECTS_CHANGED_EVENT, projectsChanged);
+    return () => window.removeEventListener(PROJECTS_CHANGED_EVENT, projectsChanged);
+  }, [loadProjects]);
 
   useEffect(() => {
     function refreshProjectTree(event: Event) {

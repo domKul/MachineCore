@@ -1,5 +1,6 @@
 import hashlib
 import os
+import shutil
 import tempfile
 import uuid
 from pathlib import Path
@@ -62,6 +63,16 @@ def file_path(*, organization_id, storage_key) -> Path:
 
 def delete_stored_file(*, organization_id, storage_key) -> None:
     file_path(organization_id=organization_id, storage_key=storage_key).unlink(missing_ok=True)
+
+
+def delete_organization_storage(*, organization_id) -> None:
+    organization_id = uuid.UUID(str(organization_id))
+    raw_directory = Path(settings.FILE_STORAGE_ROOT).resolve() / str(organization_id)
+    if raw_directory.is_symlink():
+        raise OSError("Nieprawidłowy katalog firmy.")
+    directory = _organization_directory(organization_id)
+    if directory.exists():
+        shutil.rmtree(directory)
 
 
 def detect_content_type(sample: bytes, filename: str) -> str:

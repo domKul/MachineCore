@@ -8,6 +8,7 @@ import type { AppUser } from "@/app/app-nav";
 import { ProjectCreateModal } from "@/app/app/projects/project-create-modal";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 import { ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-events";
+import { notifyProjectsChanged, PROJECTS_CHANGED_EVENT } from "@/lib/project-tree-events";
 
 type Project = {
   id: string;
@@ -61,7 +62,12 @@ export default function ProjectList() {
     const timer = window.setTimeout(() => void load(), 0);
     function organizationChanged() { void load(); }
     window.addEventListener(ORGANIZATION_CHANGED_EVENT, organizationChanged);
-    return () => { window.clearTimeout(timer); window.removeEventListener(ORGANIZATION_CHANGED_EVENT, organizationChanged); };
+    window.addEventListener(PROJECTS_CHANGED_EVENT, organizationChanged);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener(ORGANIZATION_CHANGED_EVENT, organizationChanged);
+      window.removeEventListener(PROJECTS_CHANGED_EVENT, organizationChanged);
+    };
   }, [load]);
 
   async function setArchived(project: Project, archived: boolean) {
@@ -74,7 +80,7 @@ export default function ProjectList() {
         body: JSON.stringify({ archived }),
       });
       setNotice(archived ? "Projekt został zarchiwizowany." : "Projekt został przywrócony.");
-      await load();
+      notifyProjectsChanged();
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
     } finally {

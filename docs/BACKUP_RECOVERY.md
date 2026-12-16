@@ -37,3 +37,7 @@ RPO and RTO are not chosen in v2.0; do not promise numeric service objectives un
 7. Record recovery start/end, backup age, data loss, errors and measured RPO/RTO; preserve evidence for follow-up.
 
 Never test restores on production volumes. Perform periodic restore drills in an isolated environment and update this procedure based on measured results. A successful backup job alone is not proof of recoverability.
+
+## Permanent company deletion
+
+Company deletion removes live tenant records and private storage. Existing backups may still contain the deleted data. Apply the approved retention policy and reconcile company purge records before exposing a restored system. Run `python manage.py retry_company_storage_cleanup` to retry any pending private storage removals after a failed cleanup.

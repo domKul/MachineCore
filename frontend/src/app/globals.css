@@ -1008,3 +1008,8 @@ td { color: #d9e0ea; }
 .platform-panel .inline-form { width: min(100%, 560px); display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .platform-panel .inline-form input { width: 100%; max-width: none; }
 .platform-panel .inline-form .button { justify-self: start; }
+
+.company-tabs { display: flex; gap: 6px; margin: 0 0 18px; border-bottom: 1px solid var(--line); }
+.company-tabs button { padding: 10px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.company-tabs button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--ink); font-weight: 650; }
+.company-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }

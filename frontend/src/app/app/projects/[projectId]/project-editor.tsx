@@ -6,6 +6,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import type { AppUser } from "@/app/app-nav";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { notifyProjectsChanged } from "@/lib/project-tree-events";
 
 type ProjectDetails = {
   project: { id: string; name: string; description: string };
@@ -52,6 +53,7 @@ export default function ProjectEditor({ projectId }: { projectId: string }) {
         method: "PATCH",
         body: JSON.stringify({ name, description }),
       });
+      notifyProjectsChanged();
       router.push(`/app/projects/${projectId}`);
     } catch (requestError) {
       setError(apiErrorMessage(requestError));

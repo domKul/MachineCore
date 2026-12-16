@@ -38,6 +38,11 @@ urlpatterns = [
         name="platform-organization-status",
     ),
     path(
+        "platform/<uuid:organization_id>/",
+        api.platform_organization_delete_view,
+        name="platform-organization-delete",
+    ),
+    path(
         "<uuid:organization_id>/logo/",
         api.organization_logo_view,
         name="organization-logo",

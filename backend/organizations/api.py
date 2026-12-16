@@ -1,8 +1,9 @@
+from django.db import IntegrityError
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import APIException, NotFound
 from rest_framework.exceptions import PermissionDenied as ApiPermissionDenied
 from rest_framework.exceptions import ValidationError as ApiValidationError
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
@@ -29,6 +30,7 @@ from organizations.application.organizations import (
 from organizations.application.user_provisioning import create_company_user
 from organizations.models import Organization, OrganizationInvitation, OrganizationMembership
 from organizations.serializers import (
+    CompanyPurgeSerializer,
     CompanyUserCreateSerializer,
     OrganizationInvitationCreateSerializer,
     OrganizationInvitationSerializer,
@@ -39,6 +41,12 @@ from organizations.serializers import (
     OrganizationUpdateSerializer,
     PlatformOrganizationCreateSerializer,
 )
+from platform_administration.company_purge import permanently_delete_company
+
+
+class CompanyPurgeConflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Nie można bezpiecznie usunąć powiązanych danych firmy."
 
 
 @api_view(["GET"])
@@ -135,6 +143,23 @@ def platform_organization_status_view(request, organization_id):
     return Response(OrganizationSummarySerializer(organization).data)
 
 
+@api_view(["DELETE"])
+@permission_classes([IsAdminUser])
+def platform_organization_delete_view(request, organization_id):
+    get_object_or_404(Organization, pk=organization_id)
+    payload = CompanyPurgeSerializer(data=request.data)
+    payload.is_valid(raise_exception=True)
+    try:
+        permanently_delete_company(
+            actor=request.user, organization_id=organization_id, **payload.validated_data
+        )
+    except IntegrityError as error:
+        raise CompanyPurgeConflict() from error
+    if request.session.get("active_organization_id") == str(organization_id):
+        request.session.pop("active_organization_id", None)
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def organization_logo_view(request, organization_id):
@@ -142,11 +167,14 @@ def organization_logo_view(request, organization_id):
     if request.user.is_platform_admin:
         allowed = True
     else:
-        allowed = organization.is_active and OrganizationMembership.objects.filter(
-            organization=organization,
-            user=request.user,
-            is_active=True,
-        ).exists()
+        allowed = (
+            organization.is_active
+            and OrganizationMembership.objects.filter(
+                organization=organization,
+                user=request.user,
+                is_active=True,
+            ).exists()
+        )
     if not allowed or not organization.logo_storage_key:
         raise NotFound()
     try:

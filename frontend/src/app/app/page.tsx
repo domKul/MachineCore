@@ -33,6 +33,7 @@ export default function AppHomePage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
+  const [companyTab, setCompanyTab] = useState<"active" | "archived">("active");
 
   const load = useCallback(async () => {
     try {
@@ -80,12 +81,28 @@ export default function AppHomePage() {
   }
 
   async function setOrganizationActive(organization: Organization, isActive: boolean) {
-    const verb = isActive ? "przywrócić" : "usunąć";
+    const verb = isActive ? "przywrócić" : "zarchiwizować";
     if (!window.confirm(`Czy na pewno chcesz ${verb} firmę „${organization.name}”? ${isActive ? "Firma znów będzie dostępna." : "Firma zostanie zarchiwizowana, a dane pozostaną zachowane."}`)) return;
     setPending(true); setError(""); setNotice("");
     try {
       await apiRequest(`/api/v1/organizations/platform/${organization.id}/status/`, { method: "POST", body: JSON.stringify({ is_active: isActive }) });
       setNotice(isActive ? "Firma została przywrócona." : "Firma została zarchiwizowana.");
+      await load();
+      notifyOrganizationChanged();
+    } catch (requestError) { setError(apiErrorMessage(requestError)); }
+    finally { setPending(false); }
+  }
+
+  async function permanentlyDeleteOrganization(organization: Organization) {
+    const name = window.prompt(`Trwałe usunięcie firmy „${organization.name}” usunie jej projekty, pliki i historię cen. Tej operacji nie można cofnąć. Wpisz dokładną nazwę firmy, aby potwierdzić.`);
+    if (name === null) return;
+    if (name !== organization.name) { setError("Nazwa firmy nie jest zgodna."); return; }
+    setPending(true); setError(""); setNotice("");
+    try {
+      await apiRequest(`/api/v1/organizations/platform/${organization.id}/`, {
+        method: "DELETE", body: JSON.stringify({ confirmation_name: name }),
+      });
+      setNotice("Firma została trwale usunięta.");
       await load();
       notifyOrganizationChanged();
     } catch (requestError) { setError(apiErrorMessage(requestError)); }
@@ -112,6 +129,9 @@ export default function AppHomePage() {
   if (!user || !data) {
     return <main className="app-loading" role="status">Ładowanie firm…</main>;
   }
+  const visibleOrganizations = data.organizations.filter((organization) =>
+    companyTab === "active" ? organization.is_active : !organization.is_active,
+  );
 
   return (
     <div className="app-page">
@@ -126,9 +146,13 @@ export default function AppHomePage() {
 
         {error && <p className="form-error" role="alert">{error}</p>}
         {notice && <p className="notice" role="status">{notice}</p>}
-        {data.organizations.length ? (
+        {user.is_platform_admin && <div className="company-tabs" aria-label="Widok firm">
+          <button aria-pressed={companyTab === "active"} onClick={() => setCompanyTab("active")} type="button">Aktywne firmy</button>
+          <button aria-pressed={companyTab === "archived"} onClick={() => setCompanyTab("archived")} type="button">Zarchiwizowane firmy</button>
+        </div>}
+        {visibleOrganizations.length ? (
           <section aria-label="Lista firm" className="organization-grid">
-            {data.organizations.map((organization) => (
+            {visibleOrganizations.map((organization) => (
               <article className="organization-card" key={organization.id}>
                 <OrganizationMark className="organization-card-mark" logoUrl={organization.logo_url} name={organization.name} />
                 <div className="organization-card-copy">
@@ -136,20 +160,23 @@ export default function AppHomePage() {
                   <p>{roleLabel(organization.role)}</p>
                   {!organization.is_active && <p className="organization-status">Zarchiwizowana</p>}
                 </div>
-                <button
+                {organization.is_active && <button
                   className="button button-primary"
                   disabled={pending || !organization.is_active}
                   onClick={() => openOrganization(organization.id)}
                   type="button"
                 >
                   Otwórz firmę
-                </button>
-                {user.is_platform_admin && <button className="button button-quiet" disabled={pending} onClick={() => void setOrganizationActive(organization, !organization.is_active)} type="button">{organization.is_active ? "Usuń firmę" : "Przywróć"}</button>}
+                </button>}
+                {user.is_platform_admin && <div className="company-card-actions">
+                  <button className="button button-quiet" disabled={pending} onClick={() => void setOrganizationActive(organization, !organization.is_active)} type="button">{organization.is_active ? "Archiwizuj" : "Przywróć"}</button>
+                  <button className="button button-danger-quiet" disabled={pending} onClick={() => void permanentlyDeleteOrganization(organization)} type="button">Usuń permanentnie</button>
+                </div>}
               </article>
             ))}
           </section>
         ) : (
-          <section className="empty-card">
+          companyTab === "archived" ? <section className="empty-card"><h2>Brak zarchiwizowanych firm</h2></section> : <section className="empty-card">
             <h2>Nie masz jeszcze dostępu do firmy</h2>
             <p>Poproś administratora firmy o zaproszenie na ten adres e-mail.</p>
           </section>
