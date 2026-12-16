@@ -1,7 +1,9 @@
+from django.db import IntegrityError
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import APIException
 from rest_framework.exceptions import ValidationError as ApiValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -11,6 +13,7 @@ from organizations.application.project_access import (
     list_project_member_options,
     project_member_roles,
 )
+from platform_administration.project_purge import change_project_lifecycle
 from projects.application.authorization import (
     COMPANY_ROLES,
     can_edit_project_content,
@@ -43,6 +46,7 @@ from projects.serializers import (
     FolderUpdateSerializer,
     MapLayoutSerializer,
     ProjectCreateSerializer,
+    ProjectLifecycleSerializer,
     ProjectMemberCandidateSerializer,
     ProjectMemberCreateSerializer,
     ProjectMemberSerializer,
@@ -53,6 +57,11 @@ from projects.serializers import (
     TaskSerializer,
     TaskUpdateSerializer,
 )
+
+
+class ProjectLifecycleConflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Nie można bezpiecznie usunąć powiązanych danych projektu."
 
 
 def _include_archived(request) -> bool:
@@ -141,19 +150,23 @@ def project_list_create_view(request):
     context = require_active_context(request)
     if request.method == "GET":
         include_archived = _include_archived(request)
-        projects = Project.objects.filter(organization=context.organization).annotate(
-            tasks_total=Count(
-                "tasks",
-                filter=Q(tasks__is_archived=False, tasks__folder__is_archived=False),
-            ),
-            tasks_completed=Count(
-                "tasks",
-                filter=Q(
-                    tasks__is_archived=False,
-                    tasks__folder__is_archived=False,
-                    tasks__is_completed=True,
+        projects = (
+            Project.objects.filter(organization=context.organization)
+            .order_by("created_at", "id")
+            .annotate(
+                tasks_total=Count(
+                    "tasks",
+                    filter=Q(tasks__is_archived=False, tasks__folder__is_archived=False),
                 ),
-            ),
+                tasks_completed=Count(
+                    "tasks",
+                    filter=Q(
+                        tasks__is_archived=False,
+                        tasks__folder__is_archived=False,
+                        tasks__is_completed=True,
+                    ),
+                ),
+            )
         )
         if not include_archived:
             projects = projects.filter(is_archived=False)
@@ -170,6 +183,8 @@ def project_list_create_view(request):
                         "progress_percent": round(completed * 100 / total) if total else 0,
                     },
                     "permissions": {
+                        "manage_lifecycle": can_manage_project(context=context, project=project),
+                        "delete_project": context.membership.role in COMPANY_ROLES,
                         "manage_project": can_manage_project(context=context, project=project)
                         and not project.is_archived,
                         "edit_content": can_edit_project_content(context=context, project=project)
@@ -183,6 +198,19 @@ def project_list_create_view(request):
     serializer.is_valid(raise_exception=True)
     project = create_project_with_folders(context=context, **serializer.validated_data)
     return Response(_project_payload(project, context), status=status.HTTP_201_CREATED)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def project_lifecycle_view(request):
+    context = require_active_context(request)
+    payload = ProjectLifecycleSerializer(data=request.data)
+    payload.is_valid(raise_exception=True)
+    try:
+        change_project_lifecycle(context=context, **payload.validated_data)
+    except IntegrityError as error:
+        raise ProjectLifecycleConflict() from error
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @api_view(["GET", "PATCH"])
@@ -234,9 +262,7 @@ def project_folder_list_create_view(request, project_id):
             ),
             id=parent_id,
         )
-    folder = create_folder(
-        context=context, project=project, parent_folder=parent_folder, **values
-    )
+    folder = create_folder(context=context, project=project, parent_folder=parent_folder, **values)
     return Response(
         {**FolderSerializer(folder).data, **folder_progress(folder)},
         status=status.HTTP_201_CREATED,
@@ -398,9 +424,7 @@ def project_member_list_create_view(request, project_id):
         user_ids={membership.user_id},
     )
     return Response(
-        ProjectMemberSerializer(
-            membership, context={"organization_roles": role_mapping}
-        ).data,
+        ProjectMemberSerializer(membership, context={"organization_roles": role_mapping}).data,
         status=status.HTTP_201_CREATED,
     )
 

@@ -253,9 +253,9 @@ def test_folder_order_requires_the_complete_active_set_and_persists(owner_worksp
     )
     assert reordered.status_code == 200
     assert list(
-        Project.objects.get(pk=project_id).folders.values_list("name", flat=True).order_by(
-            "sort_order"
-        )
+        Project.objects.get(pk=project_id)
+        .folders.values_list("name", flat=True)
+        .order_by("sort_order")
     ) == ["Drugi", "Pierwszy"]
 
 
@@ -308,9 +308,7 @@ def test_progress_is_weighted_by_active_tasks_and_archived_folders_are_excluded(
     folder_payloads = {folder["id"]: folder for folder in body["folders"]}
     assert folder_payloads[str(empty.id)]["progress_percent"] == 0
     assert folder_payloads[str(empty.id)]["tasks_total"] == 0
-    assert [task["title"] for task in folder_payloads[str(small.id)]["tasks"]] == [
-        "Jedno zadanie"
-    ]
+    assert [task["title"] for task in folder_payloads[str(small.id)]["tasks"]] == ["Jedno zadanie"]
     assert len(folder_payloads[str(large.id)]["tasks"]) == 9
 
     archive = client.post(
@@ -358,9 +356,7 @@ def test_project_manager_and_editor_are_scoped_to_assigned_projects(owner_worksp
     )
     assert denied.status_code == 403
 
-    ProjectMembership.objects.create(
-        organization=organization, project=project, user=manager
-    )
+    ProjectMembership.objects.create(organization=organization, project=project, user=manager)
     folder = Folder.objects.create(
         organization=organization,
         project=project,
@@ -467,3 +463,116 @@ def test_saved_map_positions_survive_a_new_request(owner_workspace):
     positions = {item["node_id"]: item for item in another_request.json()}
     assert positions[project_id]["x"] == 18
     assert positions[str(folder.id)]["x"] == 640
+
+
+@pytest.mark.django_db
+def test_project_lifecycle_orders_archives_restores_and_deletes(owner_workspace):
+    owner, organization = owner_workspace
+    client = authenticated_client(owner, organization)
+    first = create_project(client, name="Z pierwszego dnia").json()["project"]["id"]
+    second = create_project(client, name="A drugiego dnia").json()["project"]["id"]
+    projects = client.get("/api/v1/projects/").json()["projects"]
+    assert [project["id"] for project in projects] == [first, second]
+    url = "/api/v1/projects/lifecycle/"
+    assert (
+        client.post(url, {"project_ids": [first], "action": "archive"}, format="json").status_code
+        == 204
+    )
+    assert [p["id"] for p in client.get("/api/v1/projects/").json()["projects"]] == [second]
+    archived = client.get("/api/v1/projects/?include_archived=true").json()["projects"]
+    assert [p["id"] for p in archived if p["is_archived"]] == [first]
+    assert (
+        client.post(url, {"project_ids": [first], "action": "restore"}, format="json").status_code
+        == 204
+    )
+    assert (
+        client.post(url, {"project_ids": [first], "action": "delete"}, format="json").status_code
+        == 403
+    )
+    assert (
+        client.post(
+            url, {"project_ids": [first], "action": "delete", "confirmation": "USUŃ"}, format="json"
+        ).status_code
+        == 204
+    )
+    assert not Project.objects.filter(pk=first).exists()
+    assert Project.objects.filter(pk=second).exists()
+
+
+@pytest.mark.django_db
+def test_project_lifecycle_rejects_foreign_ids_and_rolls_back(owner_workspace):
+    owner, organization = owner_workspace
+    client = authenticated_client(owner, organization)
+    project_id = create_project(client).json()["project"]["id"]
+    other = Organization.objects.create(name="Inna", slug="inna")
+    foreign = Project.objects.create(organization=other, name="Obcy", created_by=owner)
+    response = client.post(
+        "/api/v1/projects/lifecycle/",
+        {"project_ids": [project_id, str(foreign.id)], "action": "archive"},
+        format="json",
+    )
+    assert response.status_code == 403
+    assert not Project.objects.get(pk=project_id).is_archived
+    assert not Project.objects.get(pk=foreign.id).is_archived
+
+
+@pytest.mark.django_db(transaction=True)
+def test_project_delete_cleans_only_its_files_and_costs(owner_workspace, settings, tmp_path):
+    import uuid
+    from decimal import Decimal
+
+    from catalog_costs.models import Component, FolderComponent, PriceHistory
+    from files_notes.models import FileAsset
+    from files_notes.storage import file_path
+    from projects.models import ProjectPurgeRecord
+
+    settings.FILE_STORAGE_ROOT = tmp_path
+    owner, organization = owner_workspace
+    client = authenticated_client(owner, organization)
+    project_id = create_project(client, folders=[{"name": "Mechanika"}]).json()["project"]["id"]
+    project = Project.objects.get(pk=project_id)
+    folder = project.folders.get()
+    key = uuid.uuid4().hex
+    path = file_path(organization_id=organization.id, storage_key=key)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"data")
+    FileAsset.objects.create(
+        organization=organization,
+        project=project,
+        folder=folder,
+        storage_key=key,
+        original_name="data.txt",
+        size_bytes=4,
+        sha256="a" * 64,
+        uploaded_by=owner,
+    )
+    component = Component.objects.create(
+        organization=organization, name="Silnik", currency="PLN", created_by=owner
+    )
+    row = FolderComponent.objects.create(
+        organization=organization,
+        project=project,
+        folder=folder,
+        component=component,
+        quantity=Decimal("1"),
+        unit="szt",
+        currency="PLN",
+        created_by=owner,
+    )
+    PriceHistory.objects.create(
+        organization=organization,
+        folder_component=row,
+        new_amount=Decimal("10"),
+        new_currency="PLN",
+        new_tax_basis="net",
+        actor=owner,
+    )
+    response = client.post(
+        "/api/v1/projects/lifecycle/",
+        {"project_ids": [project_id], "action": "delete", "confirmation": "USUŃ"},
+        format="json",
+    )
+    assert response.status_code == 204
+    assert not path.exists()
+    assert Component.objects.filter(pk=component.id).exists()
+    assert ProjectPurgeRecord.objects.get(project_id=project_id).storage_cleared

@@ -1013,3 +1013,15 @@ td { color: #d9e0ea; }
 .company-tabs button { padding: 10px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
 .company-tabs button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--ink); font-weight: 650; }
 .company-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.sidebar-project-tools { display: flex; align-items: center; gap: 2px; }
+.sidebar-icon-button[aria-pressed="true"] { background: #27364d; color: #fff; }
+.sidebar-project-select { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; color: #e5e8ed; font-size: 13px; cursor: pointer; }
+.sidebar-project-select input { width: 16px; min-height: 16px; margin: 0; accent-color: #78a5ff; }
+.sidebar-archive { margin-top: 12px; border-top: 1px solid #252d37; padding-top: 8px; }
+.sidebar-archive-toggle { width: 100%; display: flex; align-items: center; gap: 9px; padding: 9px 8px; border: 0; background: transparent; color: #aeb8c5; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.sidebar-archive-list { margin-left: 9px; padding-left: 5px; border-left: 1px solid #293340; }
+.sidebar-selection-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 8px; border-top: 1px solid #252d37; }
+.sidebar-selection-actions p { width: 100%; color: #8995a4; font-size: 11px; }
+.sidebar-selection-actions button { padding: 6px 8px; border: 1px solid #354354; border-radius: 6px; background: #202a38; color: #e5e8ed; font-size: 11px; cursor: pointer; }
+.sidebar-selection-actions button.is-danger { color: #ffaaaa; border-color: #644347; }

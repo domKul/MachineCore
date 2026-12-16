@@ -149,3 +149,17 @@ class MapNodePosition(models.Model):
             )
         ]
         indexes = [models.Index(fields=["organization", "project"])]
+
+
+class ProjectPurgeRecord(models.Model):
+    organization_id = models.UUIDField()
+    project_id = models.UUIDField(unique=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="project_purges",
+    )
+    storage_keys = models.JSONField(default=list)
+    storage_cleared = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)

@@ -8,7 +8,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { OrganizationMark } from "@/components/organization-mark";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 import { ORGANIZATION_CHANGED_EVENT, notifyOrganizationChanged } from "@/lib/organization-events";
-import { PROJECTS_CHANGED_EVENT, PROJECT_TREE_REFRESH_EVENT } from "@/lib/project-tree-events";
+import { notifyProjectsChanged, PROJECTS_CHANGED_EVENT, PROJECT_TREE_REFRESH_EVENT } from "@/lib/project-tree-events";
 import { ProjectCreateModal } from "@/app/app/projects/project-create-modal";
 
 export type AppUser = {
@@ -21,7 +21,7 @@ export type AppUser = {
 };
 
 type Organization = { id: string; name: string; role: string; is_active: boolean; logo_url: string };
-type Project = { id: string; name: string; is_archived: boolean; permissions: { manage_project: boolean } };
+type Project = { id: string; name: string; is_archived: boolean; permissions: { manage_lifecycle: boolean; delete_project: boolean } };
 type Folder = { id: string; name: string; color: string; progress_percent: number; is_archived: boolean; parent_folder_id: string | null };
 
 type OrganizationList = { active_organization_id: string | null; organizations: Organization[] };
@@ -120,7 +120,10 @@ export function AppNav({ user }: { user: AppUser }) {
   const [switchingOrganization, setSwitchingOrganization] = useState(false);
   const [loadingProjects, setLoadingProjects] = useState(true);
   const [loadingFolders, setLoadingFolders] = useState<Record<string, boolean>>({});
-  const [showArchivedProjects, setShowArchivedProjects] = useState(false);
+  const [archivedProjectsOpen, setArchivedProjectsOpen] = useState(false);
+  const [projectSelectionMode, setProjectSelectionMode] = useState(false);
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
+  const [changingProjects, setChangingProjects] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [error, setError] = useState("");
@@ -132,7 +135,7 @@ export function AppNav({ user }: { user: AppUser }) {
   const activeOrganization = organizations.find((organization) => organization.id === activeOrganizationId);
   const canCreateProject = ["owner", "admin", "project_manager"].includes(activeOrganization?.role ?? "");
 
-  const loadProjects = useCallback(async (includeArchived = showArchivedProjects) => {
+  const loadProjects = useCallback(async () => {
     const requestVersion = ++projectRequestVersion.current;
     if (!activeOrganizationId) {
       setProjects([]);
@@ -141,7 +144,7 @@ export function AppNav({ user }: { user: AppUser }) {
     }
     try {
       const result = await apiRequest<{ projects: Project[] }>(
-        `/api/v1/projects/${includeArchived ? "?include_archived=true" : ""}`,
+        "/api/v1/projects/?include_archived=true",
       );
       if (projectRequestVersion.current === requestVersion) setProjects(result.projects);
     } catch (requestError) {
@@ -149,7 +152,7 @@ export function AppNav({ user }: { user: AppUser }) {
     } finally {
       if (projectRequestVersion.current === requestVersion) setLoadingProjects(false);
     }
-  }, [activeOrganizationId, showArchivedProjects]);
+  }, [activeOrganizationId]);
 
   const refreshOrganizationScope = useCallback(async () => {
     const organizationVersion = ++organizationRequestVersion.current;
@@ -169,7 +172,7 @@ export function AppNav({ user }: { user: AppUser }) {
         return;
       }
       setLoadingProjects(true);
-      const projectResult = await apiRequest<{ projects: Project[] }>("/api/v1/projects/");
+      const projectResult = await apiRequest<{ projects: Project[] }>("/api/v1/projects/?include_archived=true");
       if (projectRequestVersion.current === requestVersion) setProjects(projectResult.projects);
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
@@ -280,6 +283,9 @@ export function AppNav({ user }: { user: AppUser }) {
         body: JSON.stringify({ organization_id: organizationId }),
       });
       setExpandedProjects({});
+      setProjectSelectionMode(false);
+      setSelectedProjectIds([]);
+      setArchivedProjectsOpen(false);
       setProjectFolders({});
       projectFoldersRef.current = {};
       folderRequestVersions.current = {};
@@ -310,6 +316,60 @@ export function AppNav({ user }: { user: AppUser }) {
     setExpandedProjects((current) => ({ ...current, [projectId]: expand }));
     if (expand) await loadFolders(projectId);
   }
+
+  function toggleProjectSelection(projectId: string) {
+    setSelectedProjectIds((current) => current.includes(projectId)
+      ? current.filter((id) => id !== projectId) : [...current, projectId]);
+  }
+
+  async function changeSelectedProjects(action: "archive" | "restore" | "delete") {
+    if (!selectedProjectIds.length || changingProjects) return;
+    let confirmation: string | undefined;
+    if (action === "delete") {
+      confirmation = window.prompt("Trwałe usunięcie projektów i ich danych jest nieodwracalne. Wpisz USUŃ, aby potwierdzić.") ?? undefined;
+      if (confirmation !== "USUŃ") return;
+    } else if (action === "archive" && !window.confirm("Zarchiwizować wybrane projekty?")) return;
+    setChangingProjects(true);
+    setError("");
+    try {
+      await apiRequest("/api/v1/projects/lifecycle/", {
+        method: "POST", body: JSON.stringify({ project_ids: selectedProjectIds, action, ...(confirmation ? { confirmation } : {}) }),
+      });
+      if (action === "archive") setArchivedProjectsOpen(true);
+      setSelectedProjectIds([]);
+      setProjectSelectionMode(false);
+      notifyProjectsChanged();
+      if (routeProjectId && selectedProjectIds.includes(routeProjectId)) router.push("/app/projects");
+    } catch (requestError) { setError(apiErrorMessage(requestError)); }
+    finally { setChangingProjects(false); }
+  }
+
+  function renderProject(project: Project) {
+    const expanded = !!expandedProjects[project.id];
+    const folders = (projectFolders[project.id] ?? []).filter((folder) => !folder.is_archived);
+    return <div className="sidebar-project-group" key={project.id}>
+      <div className={`sidebar-project-row${routeProjectId === project.id ? " is-active" : ""}`}>
+        {projectSelectionMode ? <label className="sidebar-project-select">
+          <input type="checkbox" checked={selectedProjectIds.includes(project.id)} disabled={!project.permissions.manage_lifecycle && !project.permissions.delete_project} onChange={() => toggleProjectSelection(project.id)} />
+          <span>{project.name}</span>
+        </label> : <>
+          <button aria-label={`${expanded ? "Zwiń" : "Rozwiń"} foldery projektu ${project.name}`} aria-expanded={expanded} className="sidebar-expand-button" onClick={() => void toggleProject(project.id)} type="button">
+            <span className={`sidebar-chevron${expanded ? " is-open" : ""}`} />
+          </button>
+          <Link href={`/app/projects/${project.id}`} onClick={() => setMobileOpen(false)}>
+            <span className="sidebar-project-glyph" aria-hidden="true">⌘</span><span>{project.name}</span>
+          </Link>
+        </>}
+      </div>
+      {expanded && !projectSelectionMode && <div className="sidebar-folder-list">
+        {loadingFolders[project.id] && <span className="sidebar-loading">Ładowanie folderów…</span>}
+        {!loadingFolders[project.id] && <SidebarFolders folders={folders} projectId={project.id} pathname={pathname} onSelect={() => setMobileOpen(false)} expandedFolders={expandedFolders} onToggleFolder={(folderId) => setExpandedFolders((current) => ({ ...current, [folderId]: !(current[folderId] ?? false) }))} />}
+        {!loadingFolders[project.id] && folders.length === 0 && <span className="sidebar-loading">Brak folderów</span>}
+      </div>}
+    </div>;
+  }
+
+  const selectedProjects = projects.filter((project) => selectedProjectIds.includes(project.id));
 
   async function signOut() {
     setError("");
@@ -381,49 +441,31 @@ export function AppNav({ user }: { user: AppUser }) {
 
         <div className="sidebar-project-heading">
           <span>PROJEKTY</span>
-          {canCreateProject && <button aria-label="Utwórz nowy projekt" className="sidebar-icon-button" onClick={() => setProjectModalOpen(true)} title="Nowy projekt" type="button">+</button>}
+          <div className="sidebar-project-tools">
+            {canCreateProject && <button aria-label="Utwórz nowy projekt" className="sidebar-icon-button" onClick={() => setProjectModalOpen(true)} title="Nowy projekt" type="button">+</button>}
+            {canCreateProject && <button aria-label={projectSelectionMode ? "Zakończ wybieranie projektów" : "Wybierz projekty do zarządzania"} aria-pressed={projectSelectionMode} className="sidebar-icon-button" onClick={() => { setProjectSelectionMode(!projectSelectionMode); setSelectedProjectIds([]); }} title="Wybierz projekty" type="button">−</button>}
+          </div>
         </div>
+        {projectSelectionMode && <div className="sidebar-selection-actions">
+          <p>Wybrano {selectedProjects.length} projektów</p>
+          {selectedProjects.some((project) => !project.is_archived) && selectedProjects.every((project) => project.permissions.manage_lifecycle) && <button disabled={changingProjects} onClick={() => void changeSelectedProjects("archive")} type="button">Archiwizuj</button>}
+          {selectedProjects.some((project) => project.is_archived) && selectedProjects.every((project) => project.permissions.manage_lifecycle) && <button disabled={changingProjects} onClick={() => void changeSelectedProjects("restore")} type="button">Przywróć</button>}
+          {selectedProjects.length > 0 && selectedProjects.every((project) => project.permissions.delete_project) && <button className="is-danger" disabled={changingProjects} onClick={() => void changeSelectedProjects("delete")} type="button">Usuń permanentnie</button>}
+        </div>}
         <nav className="sidebar-project-list" aria-label="Projekty firmy">
-          {!activeOrganizationId ? (
-            <p className="sidebar-empty">Wybierz firmę, aby zobaczyć projekty.</p>
-          ) : loadingProjects ? (
-            <p className="sidebar-empty" role="status">Ładowanie projektów…</p>
-          ) : projects.length ? projects.map((project) => {
-            const expanded = !!expandedProjects[project.id];
-            const folders = (projectFolders[project.id] ?? []).filter((folder) => !folder.is_archived);
-            return (
-              <div className="sidebar-project-group" key={project.id}>
-                <div className={`sidebar-project-row${routeProjectId === project.id ? " is-active" : ""}`}>
-                  <button
-                    aria-label={`${expanded ? "Zwiń" : "Rozwiń"} foldery projektu ${project.name}`}
-                    aria-expanded={expanded}
-                    className="sidebar-expand-button"
-                    onClick={() => void toggleProject(project.id)}
-                    type="button"
-                  >
-                    <span className={`sidebar-chevron${expanded ? " is-open" : ""}`} />
-                  </button>
-                  <Link href={`/app/projects/${project.id}`} onClick={() => setMobileOpen(false)}>
-                    <span className="sidebar-project-glyph" aria-hidden="true">⌘</span>
-                    <span>{project.name}</span>
-                  </Link>
-                </div>
-                {expanded && (
-                  <div className="sidebar-folder-list">
-                    {loadingFolders[project.id] && <span className="sidebar-loading">Ładowanie folderów…</span>}
-                    {!loadingFolders[project.id] && <SidebarFolders folders={folders} projectId={project.id} pathname={pathname} onSelect={() => setMobileOpen(false)} expandedFolders={expandedFolders} onToggleFolder={(folderId) => setExpandedFolders((current) => ({ ...current, [folderId]: !(current[folderId] ?? false) }))} />}
-                    {!loadingFolders[project.id] && folders.length === 0 && <span className="sidebar-loading">Brak folderów</span>}
-                  </div>
-                )}
-              </div>
-            );
-          }) : <p className="sidebar-empty">Nie masz jeszcze projektów.</p>}
-          {activeOrganizationId && (
-            <label className="sidebar-archived-toggle">
-              <input checked={showArchivedProjects} onChange={(event) => { setShowArchivedProjects(event.target.checked); void loadProjects(event.target.checked); }} type="checkbox" />
-              Pokaż zarchiwizowane
-            </label>
-          )}
+          {!activeOrganizationId ? <p className="sidebar-empty">Wybierz firmę, aby zobaczyć projekty.</p>
+            : loadingProjects ? <p className="sidebar-empty" role="status">Ładowanie projektów…</p>
+            : projects.some((project) => !project.is_archived) ? projects.filter((project) => !project.is_archived).map(renderProject)
+            : <p className="sidebar-empty">Nie masz jeszcze aktywnych projektów.</p>}
+          {activeOrganizationId && <div className="sidebar-archive">
+            <button aria-expanded={archivedProjectsOpen} className="sidebar-archive-toggle" onClick={() => setArchivedProjectsOpen(!archivedProjectsOpen)} type="button">
+              <span className={`sidebar-chevron${archivedProjectsOpen ? " is-open" : ""}`} />
+              <span aria-hidden="true">▱</span> Zarchiwizowane projekty
+            </button>
+            {archivedProjectsOpen && <div className="sidebar-archive-list">
+              {projects.some((project) => project.is_archived) ? projects.filter((project) => project.is_archived).map(renderProject) : <p className="sidebar-empty">Brak zarchiwizowanych projektów.</p>}
+            </div>}
+          </div>}
         </nav>
 
         <div className="sidebar-bottom">

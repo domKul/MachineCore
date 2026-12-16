@@ -28,9 +28,8 @@ class ProjectCreateSerializer(serializers.Serializer):
         for index, folder in enumerate(folders):
             folder["key"] = keys[index]
             parent_key = folder.get("parent_key")
-            parent_is_not_earlier = (
-                parent_key is not None
-                and (parent_key not in index_by_key or index_by_key[parent_key] >= index)
+            parent_is_not_earlier = parent_key is not None and (
+                parent_key not in index_by_key or index_by_key[parent_key] >= index
             )
             if parent_is_not_earlier:
                 raise serializers.ValidationError(
@@ -133,6 +132,17 @@ class TaskSerializer(serializers.ModelSerializer):
 
 class ArchiveSerializer(serializers.Serializer):
     archived = serializers.BooleanField()
+
+
+class ProjectLifecycleSerializer(serializers.Serializer):
+    project_ids = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=100)
+    action = serializers.ChoiceField(choices=["archive", "restore", "delete"])
+    confirmation = serializers.CharField(required=False, trim_whitespace=False, default="")
+
+    def validate_project_ids(self, project_ids):
+        if len(set(project_ids)) != len(project_ids):
+            raise serializers.ValidationError("Projekty nie mogą się powtarzać.")
+        return project_ids
 
 
 class TaskCompleteSerializer(serializers.Serializer):
