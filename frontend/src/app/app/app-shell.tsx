@@ -42,6 +42,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     return <main className="app-loading" role="status">Ładowanie konta…</main>;
   }
 
+  if (pathname === "/app/mode" || pathname === "/app/warehouse") return children;
+
   return (
     <UpdateAuthUserContext.Provider value={setUser}>
       <div className="app-shell">
