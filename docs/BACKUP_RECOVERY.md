@@ -41,3 +41,5 @@ Never test restores on production volumes. Perform periodic restore drills in an
 ## Permanent company deletion
 
 Company deletion removes live tenant records and private storage. Existing backups may still contain the deleted data. Apply the approved retention policy and reconcile company purge records before exposing a restored system. Run `python manage.py retry_company_storage_cleanup` to retry any pending private storage removals after a failed cleanup.
+
+For permanent project deletion, retry pending file cleanup with `python manage.py retry_project_storage_cleanup`. Existing backups may retain deleted project data until their retention period expires.

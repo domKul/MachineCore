@@ -8,3 +8,19 @@ def purge_company_catalog(*, organization_id) -> None:
             resources=model.objects.filter(organization_id=organization_id),
             organization_id=organization_id,
         )
+
+
+def purge_project_catalog(*, organization_id, project_id) -> None:
+    delete_scoped_resources_for_purge(
+        resources=PriceHistory.objects.filter(
+            organization_id=organization_id, folder_component__project_id=project_id
+        ),
+        organization_id=organization_id,
+    )
+    delete_scoped_resources_for_purge(
+        resources=FolderComponent.objects.filter(
+            organization_id=organization_id, project_id=project_id
+        ),
+        organization_id=organization_id,
+        project_id=project_id,
+    )

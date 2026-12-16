@@ -45,3 +45,7 @@ Database validation or transaction failure leaves no partial project/folder/map 
 ## Acceptance evidence
 
 Pytest covers atomic project creation, arbitrary user-named folders, empty and uneven task progress, archived-folder exclusion, project-manager/editor capability boundaries, cross-tenant resource denial and saved map positions read in a subsequent request. Frontend lint, TypeScript checking and production build cover React Flow integration and the workspace routes.
+
+## Project lifecycle
+
+Projects appear in creation order. The sidebar groups archived projects below active projects. The minus button enables selection and offers archive, restore and permanent deletion according to permissions. `POST /api/v1/projects/lifecycle/` accepts `project_ids`, `action` (`archive`, `restore` or `delete`) and `confirmation` with value `USUŃ` for deletion. Owners and company administrators can delete. Assigned project managers can archive and restore. The operation validates all selected projects in the active company and rolls back database changes on failure. See ADR 0013 for storage cleanup and recovery.

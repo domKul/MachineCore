@@ -4,6 +4,7 @@ from projects import api
 
 urlpatterns = [
     path("", api.project_list_create_view, name="project-list-create"),
+    path("lifecycle/", api.project_lifecycle_view, name="project-lifecycle"),
     path("<uuid:project_id>/", api.project_detail_view, name="project-detail"),
     path("<uuid:project_id>/archive/", api.project_archive_view, name="project-archive"),
     path("<uuid:project_id>/folders/", api.project_folder_list_create_view, name="project-folders"),

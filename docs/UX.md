@@ -67,3 +67,5 @@ Breadcrumb: `Firma / Projekt / Folder`. Use the persistent sidebar tree for fold
 All map actions have keyboard equivalents and visible focus. Do not communicate task status with color alone. Dialogs trap/restore focus appropriately. Use clear Polish empty, loading, partial-failure, permission and stale-price states. Show confirmation before destructive user actions. Theme may be light/dark; persist the user preference in PostgreSQL only after the preference model is available.
 
 Company management shows active companies and archived companies in separate tabs. Platform administrators can archive an active company or permanently delete it after entering its name. Archived companies can be restored or permanently deleted. Creating a project updates the sidebar and project list immediately.
+
+The project sidebar lists active projects in creation order and places archived projects in an expandable section below them. The minus button next to the plus enables checkboxes for selecting projects. Selection offers archive, restore or permanent deletion based on the user's permissions.

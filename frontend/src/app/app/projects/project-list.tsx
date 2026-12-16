@@ -18,7 +18,7 @@ type Project = {
   tasks_total: number;
   tasks_completed: number;
   progress_percent: number;
-  permissions: { manage_project: boolean; edit_content: boolean };
+  permissions: { manage_lifecycle: boolean; delete_project: boolean };
 };
 
 type ProjectListResponse = { projects: Project[] };
@@ -88,6 +88,19 @@ export default function ProjectList() {
     }
   }
 
+  async function deleteProject(project: Project) {
+    if (window.prompt(`Trwałe usunięcie projektu „${project.name}” usunie jego dane i pliki. Wpisz USUŃ, aby potwierdzić.`) !== "USUŃ") return;
+    setPending(true); setError("");
+    try {
+      await apiRequest("/api/v1/projects/lifecycle/", {
+        method: "POST", body: JSON.stringify({ project_ids: [project.id], action: "delete", confirmation: "USUŃ" }),
+      });
+      setNotice("Projekt został trwale usunięty.");
+      notifyProjectsChanged();
+    } catch (requestError) { setError(apiErrorMessage(requestError)); }
+    finally { setPending(false); }
+  }
+
   const canCreate = ["owner", "admin", "project_manager"].includes(companyRole);
 
   if (!user) {
@@ -110,7 +123,7 @@ export default function ProjectList() {
           <div className="project-list-actions">
             <label className="checkbox-line">
               <input checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} type="checkbox" />
-              Pokaż zarchiwizowane
+              Zarchiwizowane projekty
             </label>
             {canCreate && <button className="button button-primary" onClick={() => setCreateOpen(true)} type="button">+ Nowy projekt</button>}
           </div>
@@ -119,9 +132,9 @@ export default function ProjectList() {
         {error && <p className="form-error" role="alert">{error}</p>}
         {notice && <p className="notice" role="status">{notice}</p>}
 
-        {projects.length ? (
+        {projects.some((project) => project.is_archived === showArchived) ? (
           <section aria-label="Lista projektów" className="project-grid">
-            {projects.map((project) => (
+            {projects.filter((project) => project.is_archived === showArchived).map((project) => (
               <article className={`project-card${project.is_archived ? " is-archived" : ""}`} key={project.id}>
                 <Link className="project-card-main" href={`/app/projects/${project.id}`}>
                   <span className="project-card-mark" aria-hidden="true">↗</span>
@@ -135,7 +148,7 @@ export default function ProjectList() {
                     <span style={{ width: `${project.progress_percent}%` }} />
                   </span>
                 </Link>
-                {project.permissions.manage_project && (
+                {project.permissions.manage_lifecycle && (
                   <button
                     className="button button-quiet project-archive-button"
                     disabled={pending}
@@ -145,6 +158,7 @@ export default function ProjectList() {
                     {project.is_archived ? "Przywróć" : "Archiwizuj"}
                   </button>
                 )}
+                {project.permissions.delete_project && <button className="button button-danger-quiet project-archive-button" disabled={pending} onClick={() => void deleteProject(project)} type="button">Usuń permanentnie</button>}
               </article>
             ))}
           </section>
