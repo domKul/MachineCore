@@ -48,7 +48,10 @@ export default function AccountsPage() {
   }, []);
 
   useEffect(() => {
-    void load().catch((requestError: unknown) => setError(apiErrorMessage(requestError)));
+    const timer = window.setTimeout(() => {
+      void load().catch((requestError: unknown) => setError(accountErrorMessage(requestError)));
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [load]);
 
   async function mutate(path: string, method: string, body: Record<string, unknown>, message: string) {
