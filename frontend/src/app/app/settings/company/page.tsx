@@ -324,7 +324,7 @@ export default function CompanySettingsPage() {
                             <td><span className={`status-pill ${member.is_active ? "status-active" : "status-inactive"}`}>{member.is_active ? "Aktywny" : "Nieaktywny"}</span></td>
                             <td className="action-cell">
                               <button className="button button-small button-secondary" disabled={pending || memberRoles[member.id] === member.role} onClick={() => void updateMember(member)} type="button">Zapisz rolę</button>
-                              <button className="button button-small button-quiet" disabled={pending || (member.role === "owner" && !canManageOwner)} onClick={() => void updateMember(member, !member.is_active)} type="button">{member.is_active ? "Dezaktywuj" : "Aktywuj"}</button>
+                              <button className="button button-small button-quiet" disabled={pending || (member.role === "owner" && !canManageOwner)} onClick={() => void updateMember(member, !member.is_active)} type="button">{member.is_active ? "Wyłącz dostęp do firmy" : "Włącz dostęp do firmy"}</button>
                             </td>
                           </tr>
                         ))}

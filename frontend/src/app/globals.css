@@ -1029,3 +1029,94 @@ td { color: #d9e0ea; }
 .company-management { width: 100%; }
 .company-management summary { width: fit-content; color: var(--muted); font-size: 12px; cursor: pointer; }
 .company-management .company-card-actions { margin-top: 10px; }
+
+.company-directory {
+  position: relative;
+  isolation: isolate;
+}
+.company-directory-heading {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(24px, 4vw, 42px);
+  border: 1px solid #30483f;
+  border-radius: 20px;
+  background: linear-gradient(115deg, #1c302c, #19232f 62%, #17202b);
+  animation: directory-appear .45s ease both;
+}
+.company-directory-heading::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -100px -20px -100px 50%;
+  background: repeating-linear-gradient(125deg, transparent 0 34px, rgb(91 201 160 / 8%) 35px 36px);
+  mask-image: linear-gradient(to right, transparent, #000);
+  animation: directory-lines 20s linear infinite;
+  pointer-events: none;
+}
+.company-directory .organization-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 18px;
+}
+.company-directory .organization-card {
+  position: relative;
+  align-content: flex-start;
+  align-items: center;
+  min-height: 164px;
+  padding: 22px;
+  border-color: #303e4d;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #1d2935, #171f2b);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 15%);
+  animation: directory-appear .42s ease both;
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.company-directory .organization-card:nth-child(3n + 2) { animation-delay: .06s; }
+.company-directory .organization-card:nth-child(3n) { animation-delay: .12s; }
+.company-directory .organization-card:hover {
+  transform: translateY(-3px);
+  border-color: #46765f;
+  box-shadow: 0 14px 32px rgb(0 0 0 / 24%);
+}
+.company-directory .organization-card-mark {
+  width: 52px;
+  height: 52px;
+  border: 1px solid #426355;
+  border-radius: 14px;
+}
+.company-directory .organization-card-copy { min-width: 0; overflow-wrap: anywhere; }
+.company-directory .platform-panel { margin-top: 24px; }
+.account-search { display: grid; gap: 7px; max-width: 440px; margin-bottom: 20px; font-size: 13px; font-weight: 650; }
+.account-list { display: grid; gap: 10px; }
+.account-management-card { border: 1px solid var(--line); border-radius: 13px; background: var(--surface); overflow: hidden; }
+.account-card-toggle { display: flex; align-items: center; gap: 13px; width: 100%; padding: 15px 18px; border: 0; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+.account-card-toggle:hover { background: #202c39; }
+.account-initial { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; background: #25473c; color: #a4e8cc; font-weight: 700; }
+.account-card-identity { display: grid; gap: 3px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.account-card-identity small, .account-editor-section p { color: var(--muted); }
+.account-editor { display: grid; gap: 22px; padding: 20px; border-top: 1px solid var(--line); animation: directory-appear .22s ease both; }
+.account-editor .settings-form { max-width: 520px; }
+.account-editor .settings-form label:not(.checkbox-line) { display: grid; gap: 6px; }
+.account-editor-section { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 18px; }
+.account-membership { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; }
+.account-membership strong { flex: 1 1 150px; }
+.account-membership select { width: auto; }
+@keyframes directory-appear {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes directory-lines {
+  from { transform: translateX(0); }
+  to { transform: translateX(42px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .company-directory-heading, .company-directory-heading::after,
+  .company-directory .organization-card, .account-editor {
+    animation: none;
+    transition: none;
+  }
+  .company-directory .organization-card:hover { transform: none; }
+}
+@media (max-width: 560px) {
+  .account-card-toggle { flex-wrap: wrap; }
+  .account-membership select { width: 100%; }
+}

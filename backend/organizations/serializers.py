@@ -142,7 +142,9 @@ class CompanyUserCreateSerializer(serializers.Serializer):
 
 
 class OrganizationInvitationSerializer(serializers.ModelSerializer):
-    created_by_email = serializers.EmailField(source="created_by.email", read_only=True)
+    created_by_email = serializers.EmailField(
+        source="created_by.email", read_only=True, default=None
+    )
     status = serializers.SerializerMethodField()
 
     class Meta:

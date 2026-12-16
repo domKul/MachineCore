@@ -159,4 +159,8 @@ class PriceHistorySerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_actor_name(self, history):
-        return history.actor.get_full_name() or history.actor.email
+        return (
+            (history.actor.get_full_name() or history.actor.email)
+            if history.actor
+            else "Usunięte konto"
+        )

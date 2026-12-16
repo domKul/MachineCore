@@ -40,6 +40,14 @@ class UserAdmin(DjangoUserAdmin):
             },
         ),
     )
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return (*fields, "is_active") if obj else fields
+
     readonly_fields = (
         "email_verified_at",
         "last_login",

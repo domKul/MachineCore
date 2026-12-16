@@ -38,7 +38,8 @@ def update_membership(
         or role == OrganizationMembership.Role.OWNER
     )
     if (
-        actor_membership is not None
+        not actor.is_platform_admin
+        and actor_membership is not None
         and actor_membership.role != OrganizationMembership.Role.OWNER
         and managing_owner
     ):
@@ -79,6 +80,7 @@ def _ensure_another_active_owner(target: OrganizationMembership) -> None:
             organization=target.organization,
             role=OrganizationMembership.Role.OWNER,
             is_active=True,
+            user__is_active=True,
         )
         .exclude(pk=target.pk)
         .exists()

@@ -16,7 +16,10 @@ class Project(models.Model):
     description = models.TextField(blank=True)
     is_archived = models.BooleanField(default=False)
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="projects_created"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="projects_created",
     )
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
@@ -75,7 +78,10 @@ class Folder(models.Model):
     sort_order = models.PositiveIntegerField(default=0)
     is_archived = models.BooleanField(default=False)
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="folders_created"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="folders_created",
     )
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
@@ -105,7 +111,7 @@ class Task(models.Model):
     is_completed = models.BooleanField(default=False)
     is_archived = models.BooleanField(default=False)
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="tasks_created"
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="tasks_created"
     )
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
@@ -137,7 +143,8 @@ class MapNodePosition(models.Model):
     y = models.FloatField(validators=[MinValueValidator(-100000), MaxValueValidator(100000)])
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
+        on_delete=models.SET_NULL,
+        null=True,
         related_name="map_positions_updated",
     )
     updated_at = models.DateTimeField(auto_now=True)

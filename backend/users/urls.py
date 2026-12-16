@@ -1,8 +1,15 @@
 from django.urls import path
 
-from users import api
+from users import account_api, api
 
 urlpatterns = [
+    path("platform/accounts/", account_api.account_list, name="platform-accounts"),
+    path("platform/accounts/<int:user_id>/", account_api.account_detail, name="platform-account"),
+    path(
+        "platform/accounts/<int:user_id>/memberships/<uuid:membership_id>/",
+        account_api.account_membership,
+        name="platform-account-membership",
+    ),
     path("csrf/", api.csrf_cookie, name="csrf-cookie"),
     path("login/", api.login_view, name="login"),
     path("logout/", api.logout_view, name="logout"),

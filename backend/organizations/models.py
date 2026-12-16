@@ -89,12 +89,13 @@ class OrganizationInvitation(models.Model):
     expires_at = models.DateTimeField()
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
+        on_delete=models.SET_NULL,
+        null=True,
         related_name="organization_invitations_created",
     )
     claimed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
+        on_delete=models.SET_NULL,
         related_name="organization_invitations_claimed",
         null=True,
         blank=True,

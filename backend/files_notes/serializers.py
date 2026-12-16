@@ -33,7 +33,11 @@ class FileSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_uploaded_by_name(self, asset):
-        return asset.uploaded_by.get_full_name() or asset.uploaded_by.email
+        return (
+            (asset.uploaded_by.get_full_name() or asset.uploaded_by.email)
+            if asset.uploaded_by
+            else "Usunięte konto"
+        )
 
     def get_can_preview(self, asset):
         return asset.detected_content_type in OFFICE_PREVIEW_TYPES | {
@@ -86,7 +90,11 @@ class NoteSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_created_by_name(self, note):
-        return note.created_by.get_full_name() or note.created_by.email
+        return (
+            (note.created_by.get_full_name() or note.created_by.email)
+            if note.created_by
+            else "Usunięte konto"
+        )
 
 
 class NoteCreateSerializer(serializers.Serializer):
@@ -122,7 +130,11 @@ class LinkSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_created_by_name(self, link):
-        return link.created_by.get_full_name() or link.created_by.email
+        return (
+            (link.created_by.get_full_name() or link.created_by.email)
+            if link.created_by
+            else "Usunięte konto"
+        )
 
 
 class LinkCreateSerializer(serializers.Serializer):

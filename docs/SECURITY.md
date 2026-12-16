@@ -55,3 +55,11 @@ Secrets live in environment/secret storage, never Git or client bundles. Use lea
 No design guarantees price extraction from every public page. Source terms, bot protections, layout changes, variant ambiguity and incomplete data can require manual entry. SSRF protection also depends on deployment egress controls. File scanning, backup encryption and key custody depend on selected services and operational ownership.
 
 After a successful forced password change, the response returns the updated session identity. The persistent application shell updates its user state before navigation, and the server middleware continues to enforce the password requirement. Company archive and deletion actions are inside a collapsed management section and retain their confirmation steps.
+
+## Konta platformy
+
+Wyłączenie w ustawieniach kont platformy blokuje logowanie i unieważnia sesje.
+Wyłączenie członkostwa odbiera dostęp wyłącznie do wskazanej firmy. Trwałe
+usunięcie konta jest dostępne administratorowi platformy i wymaga potwierdzenia
+adresu e-mail. Dane projektowe pozostają zachowane, a odwołania do autora są
+usuwane. Szczegóły opisuje ADR 0010.
