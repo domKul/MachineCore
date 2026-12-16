@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { BrandMark } from "@/components/brand-mark";
+import { ProjectTreeDemo } from "@/components/project-tree-demo";
 
 function MachineScene() {
   return (
@@ -87,12 +88,12 @@ export default function HomePage() {
           <p>Zobacz stan prac, zanim pojawi się przestój. Każdy element projektu pozostaje blisko zespołu.</p>
         </div>
         <div className="landing-capability-grid">
-          <article className="landing-capability-card capability-map" id="przeplyw">
+          <article className="landing-capability-card capability-map">
             <div className="capability-card-icon">⌘</div>
             <p className="capability-index">01 / WIDOK PROJEKTU</p>
             <h3>Mapa, która pokazuje zależności.</h3>
             <p>Foldery, zadania i postęp projektu w jednym widoku, który możesz układać pod swój sposób pracy.</p>
-            <div className="mini-map-graphic" aria-hidden="true"><span className="mini-map-project">PROJEKT</span><span className="mini-map-node node-a">Plan</span><span className="mini-map-node node-b">Mechanika</span><span className="mini-map-node node-c">Testy</span><i /><i /><i /></div>
+            <a className="capability-demo-link" href="#przeplyw">Wypróbuj drzewko <span aria-hidden="true">↗</span></a>
           </article>
           <article className="landing-capability-card">
             <div className="capability-card-icon icon-blue">◈</div>
@@ -111,6 +112,7 @@ export default function HomePage() {
             <div className="capability-file-row"><span>STEP</span> Uchwyt-silnika.step <small>840 KB</small></div>
           </article>
         </div>
+        <ProjectTreeDemo />
       </section>
 
       <footer className="landing-footer">
