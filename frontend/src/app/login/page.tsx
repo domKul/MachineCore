@@ -1,5 +1,7 @@
 "use client";
 
+import { loginRoute } from "@/lib/login-route";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
@@ -28,7 +30,7 @@ export default function LoginPage() {
         setIsEnteringApp(true);
         await new Promise((resolve) => window.setTimeout(resolve, 620));
       }
-      router.replace(result.user.must_change_password ? "/app/account" : "/app");
+      router.replace(loginRoute(result.user.must_change_password));
       router.refresh();
     } catch (requestError) {
       setError(apiErrorMessage(requestError));

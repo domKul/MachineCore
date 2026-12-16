@@ -1,5 +1,7 @@
 "use client";
 
+import { loginRoute } from "@/lib/login-route";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
@@ -40,7 +42,7 @@ export default function AccountPage() {
       setUser(result.user);
       updateAuthUser(result.user);
       if (user?.must_change_password && !result.user.must_change_password) {
-        router.replace("/app");
+        router.replace(loginRoute(false));
       }
     } catch (requestError) {
       setError(apiErrorMessage(requestError));

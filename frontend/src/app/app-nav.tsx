@@ -475,6 +475,7 @@ export function AppNav({ user }: { user: AppUser }) {
             <summary><span><i aria-hidden="true">◎</i> Moje konto</span><span className="sidebar-menu-chevron" /></summary>
             <div className="sidebar-menu-items">
               <span className="sidebar-account-email">{user.first_name || user.email}</span>
+              {!user.must_change_password && <Link className="mobile-mode-link" href="/app/mode">Zmień tryb</Link>}
               <Link href="/app/account" onClick={() => setMobileOpen(false)}>Profil i hasło</Link>
               <button onClick={() => void signOut()} type="button">Wyloguj się</button>
             </div>
