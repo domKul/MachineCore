@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { OrganizationMark } from "@/components/organization-mark";
+import { notifyOrganizationChanged } from "@/lib/organization-events";
 import type { AppUser } from "../app-nav";
 
 type Organization = {
@@ -12,6 +14,8 @@ type Organization = {
   name: string;
   slug: string;
   role: string;
+  is_active: boolean;
+  logo_url: string;
 };
 
 type OrganizationList = {
@@ -25,16 +29,15 @@ export default function AppHomePage() {
   const [data, setData] = useState<OrganizationList | null>(null);
   const [organizationName, setOrganizationName] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
+  const [logo, setLogo] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [me, organizations] = await Promise.all([
-        apiRequest<{ user: AppUser }>("/api/v1/auth/me/"),
-        apiRequest<OrganizationList>("/api/v1/organizations/"),
-      ]);
+      const me = await apiRequest<{ user: AppUser }>("/api/v1/auth/me/");
+      const organizations = await apiRequest<OrganizationList>(`/api/v1/organizations/${me.user.is_platform_admin ? "?include_archived=true" : ""}`);
       setUser(me.user);
       setData(organizations);
     } catch {
@@ -49,23 +52,44 @@ export default function AppHomePage() {
 
   async function createOrganization(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     setError("");
     setNotice("");
     setPending(true);
     try {
+      const body = new FormData();
+      body.set("name", organizationName);
+      body.set("owner_email", ownerEmail);
+      if (logo) body.set("logo", logo);
       await apiRequest("/api/v1/organizations/platform/", {
         method: "POST",
-        body: JSON.stringify({ name: organizationName, owner_email: ownerEmail }),
+        body,
       });
       setOrganizationName("");
       setOwnerEmail("");
+      setLogo(null);
+      form.reset();
       setNotice(ownerEmail ? "Firma została utworzona. Wysłaliśmy zaproszenie właścicielowi." : "Firma została utworzona.");
       await load();
+      notifyOrganizationChanged();
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
     } finally {
       setPending(false);
     }
+  }
+
+  async function setOrganizationActive(organization: Organization, isActive: boolean) {
+    const verb = isActive ? "przywrócić" : "usunąć";
+    if (!window.confirm(`Czy na pewno chcesz ${verb} firmę „${organization.name}”? ${isActive ? "Firma znów będzie dostępna." : "Firma zostanie zarchiwizowana, a dane pozostaną zachowane."}`)) return;
+    setPending(true); setError(""); setNotice("");
+    try {
+      await apiRequest(`/api/v1/organizations/platform/${organization.id}/status/`, { method: "POST", body: JSON.stringify({ is_active: isActive }) });
+      setNotice(isActive ? "Firma została przywrócona." : "Firma została zarchiwizowana.");
+      await load();
+      notifyOrganizationChanged();
+    } catch (requestError) { setError(apiErrorMessage(requestError)); }
+    finally { setPending(false); }
   }
 
   async function openOrganization(organizationId: string) {
@@ -76,6 +100,7 @@ export default function AppHomePage() {
         method: "POST",
         body: JSON.stringify({ organization_id: organizationId }),
       });
+      notifyOrganizationChanged();
       router.push("/app/projects");
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
@@ -105,19 +130,21 @@ export default function AppHomePage() {
           <section aria-label="Lista firm" className="organization-grid">
             {data.organizations.map((organization) => (
               <article className="organization-card" key={organization.id}>
-                <div className="organization-card-mark" aria-hidden="true">{organization.name.slice(0, 1).toUpperCase()}</div>
+                <OrganizationMark className="organization-card-mark" logoUrl={organization.logo_url} name={organization.name} />
                 <div className="organization-card-copy">
                   <h2>{organization.name}</h2>
                   <p>{roleLabel(organization.role)}</p>
+                  {!organization.is_active && <p className="organization-status">Zarchiwizowana</p>}
                 </div>
                 <button
                   className="button button-primary"
-                  disabled={pending}
+                  disabled={pending || !organization.is_active}
                   onClick={() => openOrganization(organization.id)}
                   type="button"
                 >
                   Otwórz firmę
                 </button>
+                {user.is_platform_admin && <button className="button button-quiet" disabled={pending} onClick={() => void setOrganizationActive(organization, !organization.is_active)} type="button">{organization.is_active ? "Usuń firmę" : "Przywróć"}</button>}
               </article>
             ))}
           </section>
@@ -144,6 +171,9 @@ export default function AppHomePage() {
                 required
                 value={organizationName}
               />
+              <label className="organization-logo-field" htmlFor="organization-logo">Logo firmy <span>PNG, JPG lub WebP · maks. 2 MB</span></label>
+              <input accept="image/png,image/jpeg,image/webp" id="organization-logo" onChange={(event) => setLogo(event.target.files?.[0] ?? null)} type="file" />
+              {logo && <span className="organization-logo-name">{logo.name}</span>}
               <label className="visually-hidden" htmlFor="organization-owner-email">
                 E-mail właściciela firmy
               </label>

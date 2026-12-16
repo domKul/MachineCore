@@ -5,7 +5,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { BrandMark } from "@/components/brand-mark";
+import { OrganizationMark } from "@/components/organization-mark";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { ORGANIZATION_CHANGED_EVENT, notifyOrganizationChanged } from "@/lib/organization-events";
 import { PROJECT_TREE_REFRESH_EVENT } from "@/lib/project-tree-events";
 import { ProjectCreateModal } from "@/app/app/projects/project-create-modal";
 
@@ -18,7 +20,7 @@ export type AppUser = {
   must_change_password: boolean;
 };
 
-type Organization = { id: string; name: string; role: string };
+type Organization = { id: string; name: string; role: string; is_active: boolean; logo_url: string };
 type Project = { id: string; name: string; is_archived: boolean; permissions: { manage_project: boolean } };
 type Folder = { id: string; name: string; color: string; progress_percent: number; is_archived: boolean; parent_folder_id: string | null };
 
@@ -114,7 +116,9 @@ export function AppNav({ user }: { user: AppUser }) {
   const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({});
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
   const [expandedFoldersOrganizationId, setExpandedFoldersOrganizationId] = useState<string | null>(null);
-  const [companyExpanded, setCompanyExpanded] = useState(true);
+  const [companyMenuOpen, setCompanyMenuOpen] = useState(false);
+  const [switchingOrganization, setSwitchingOrganization] = useState(false);
+  const [loadingProjects, setLoadingProjects] = useState(true);
   const [loadingFolders, setLoadingFolders] = useState<Record<string, boolean>>({});
   const [showArchivedProjects, setShowArchivedProjects] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -122,23 +126,58 @@ export function AppNav({ user }: { user: AppUser }) {
   const [error, setError] = useState("");
   const projectFoldersRef = useRef<Record<string, Folder[]>>({});
   const folderRequestVersions = useRef<Record<string, number>>({});
+  const projectRequestVersion = useRef(0);
+  const organizationRequestVersion = useRef(0);
+  const companyMenuRef = useRef<HTMLDivElement>(null);
   const activeOrganization = organizations.find((organization) => organization.id === activeOrganizationId);
   const canCreateProject = ["owner", "admin", "project_manager"].includes(activeOrganization?.role ?? "");
 
   const loadProjects = useCallback(async (includeArchived = showArchivedProjects) => {
+    const requestVersion = ++projectRequestVersion.current;
     if (!activeOrganizationId) {
       setProjects([]);
+      setLoadingProjects(false);
       return;
     }
+    setLoadingProjects(true);
     try {
       const result = await apiRequest<{ projects: Project[] }>(
         `/api/v1/projects/${includeArchived ? "?include_archived=true" : ""}`,
       );
-      setProjects(result.projects);
+      if (projectRequestVersion.current === requestVersion) setProjects(result.projects);
     } catch (requestError) {
-      setError(apiErrorMessage(requestError));
+      if (projectRequestVersion.current === requestVersion) setError(apiErrorMessage(requestError));
+    } finally {
+      if (projectRequestVersion.current === requestVersion) setLoadingProjects(false);
     }
   }, [activeOrganizationId, showArchivedProjects]);
+
+  const refreshOrganizationScope = useCallback(async () => {
+    const organizationVersion = ++organizationRequestVersion.current;
+    try {
+      const result = await apiRequest<OrganizationList>("/api/v1/organizations/");
+      if (organizationRequestVersion.current !== organizationVersion) return;
+      setOrganizations(result.organizations);
+      setActiveOrganizationId(result.active_organization_id);
+      setExpandedFoldersOrganizationId(result.active_organization_id);
+      setExpandedFolders(
+        result.active_organization_id ? readSessionExpandedFolders(result.active_organization_id) : {},
+      );
+      const requestVersion = ++projectRequestVersion.current;
+      if (!result.active_organization_id) {
+        setProjects([]);
+        setLoadingProjects(false);
+        return;
+      }
+      setLoadingProjects(true);
+      const projectResult = await apiRequest<{ projects: Project[] }>("/api/v1/projects/");
+      if (projectRequestVersion.current === requestVersion) setProjects(projectResult.projects);
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError));
+    } finally {
+      setLoadingProjects(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (user.must_change_password && pathname !== "/app/account") {
@@ -148,35 +187,32 @@ export function AppNav({ user }: { user: AppUser }) {
 
   useEffect(() => {
     if (user.must_change_password) return;
-    let active = true;
-    const timer = window.setTimeout(() => {
-      void apiRequest<OrganizationList>("/api/v1/organizations/")
-        .then(async (result) => {
-          if (!active) return;
-          setOrganizations(result.organizations);
-          setActiveOrganizationId(result.active_organization_id);
-          setExpandedFoldersOrganizationId(result.active_organization_id);
-          setExpandedFolders(
-            result.active_organization_id ? readSessionExpandedFolders(result.active_organization_id) : {},
-          );
-          if (!result.active_organization_id) {
-            setProjects([]);
-            return;
-          }
-          const projectResult = await apiRequest<{ projects: Project[] }>("/api/v1/projects/");
-          if (active) {
-            setProjects(projectResult.projects);
-          }
-        })
-        .catch((requestError) => {
-          if (active) setError(apiErrorMessage(requestError));
-        });
-    }, 0);
+    const timer = window.setTimeout(() => void refreshOrganizationScope(), 0);
+    function organizationChanged() {
+      void refreshOrganizationScope();
+    }
+    window.addEventListener(ORGANIZATION_CHANGED_EVENT, organizationChanged);
     return () => {
-      active = false;
       window.clearTimeout(timer);
+      window.removeEventListener(ORGANIZATION_CHANGED_EVENT, organizationChanged);
     };
-  }, [user.must_change_password]);
+  }, [refreshOrganizationScope, user.must_change_password]);
+
+  useEffect(() => {
+    if (!companyMenuOpen) return;
+    function dismiss(event: PointerEvent) {
+      if (!companyMenuRef.current?.contains(event.target as Node)) setCompanyMenuOpen(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") setCompanyMenuOpen(false);
+    }
+    window.addEventListener("pointerdown", dismiss);
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("pointerdown", dismiss);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [companyMenuOpen]);
 
   useEffect(() => {
     if (!activeOrganizationId || expandedFoldersOrganizationId !== activeOrganizationId) return;
@@ -229,32 +265,38 @@ export function AppNav({ user }: { user: AppUser }) {
   }, [loadFolders, routeProjectId]);
 
   async function switchOrganization(organizationId: string) {
-    if (!organizationId || organizationId === activeOrganizationId) return;
+    if (organizationId === activeOrganizationId) { setCompanyMenuOpen(false); return; }
+    if (!organizationId || switchingOrganization) return;
     setError("");
+    setSwitchingOrganization(true);
     try {
       await apiRequest("/api/v1/organizations/switch/", {
         method: "POST",
         body: JSON.stringify({ organization_id: organizationId }),
       });
-      setActiveOrganizationId(organizationId);
-      setProjects([]);
-      setExpandedFoldersOrganizationId(organizationId);
+      setExpandedProjects({});
+      setProjectFolders({});
       projectFoldersRef.current = {};
       folderRequestVersions.current = {};
-      setProjectFolders({});
+      projectRequestVersion.current += 1;
       setLoadingFolders({});
-      setExpandedProjects({});
+      setLoadingProjects(true);
+      setProjects([]);
+      setExpandedFoldersOrganizationId(organizationId);
       setExpandedFolders({});
       try {
         window.sessionStorage.removeItem(PROJECT_TREE_STATE_SESSION_KEY);
       } catch {
         // The in-memory tree still resets when session storage is unavailable.
       }
+      setCompanyMenuOpen(false);
       setMobileOpen(false);
+      notifyOrganizationChanged();
       router.push("/app/projects");
-      router.refresh();
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
+    } finally {
+      setSwitchingOrganization(false);
     }
   }
 
@@ -298,32 +340,49 @@ export function AppNav({ user }: { user: AppUser }) {
           <span><strong>MachineCore</strong><small>ENGINEERING WORKSPACE</small></span>
         </Link>
 
-        <div className="sidebar-company">
-          <button aria-expanded={companyExpanded} className="sidebar-company-toggle" onClick={() => setCompanyExpanded((value) => !value)} type="button">
-            <span className="sidebar-company-icon" aria-hidden="true">⌂</span>
-            <span>{activeOrganization?.name ?? "Wybierz firmę"}</span>
-            <span className={`sidebar-chevron${companyExpanded ? " is-open" : ""}`} />
+        <div className="sidebar-company" ref={companyMenuRef}>
+          <button
+            aria-expanded={companyMenuOpen}
+            aria-haspopup="listbox"
+            aria-label={activeOrganization ? `Aktywna firma: ${activeOrganization.name}. Zmień firmę` : "Wybierz firmę"}
+            className="sidebar-company-toggle"
+            disabled={switchingOrganization || organizations.length === 0}
+            onClick={() => setCompanyMenuOpen((value) => !value)}
+            type="button"
+          >
+            <OrganizationMark className="sidebar-company-mark" logoUrl={activeOrganization?.logo_url} name={activeOrganization?.name ?? "Firma"} />
+            <span className="sidebar-company-label">
+              <strong>{switchingOrganization ? "Zmieniam firmę…" : activeOrganization?.name ?? "Wybierz firmę"}</strong>
+              {activeOrganization && <small>{roleLabel(activeOrganization.role)}</small>}
+            </span>
+            {organizations.length > 0 && <span className={`sidebar-chevron${companyMenuOpen ? " is-open" : ""}`} />}
           </button>
-          {companyExpanded && <div className="sidebar-company-details">
-            {organizations.length > 1 && <select
-              aria-label="Zmień aktywną firmę"
-              id="active-company"
-              onChange={(event) => void switchOrganization(event.target.value)}
-              value={activeOrganizationId ?? ""}
+          {companyMenuOpen && organizations.length > 0 && <div aria-label="Wybierz firmę" className="sidebar-company-menu" role="listbox">
+            {organizations.map((organization) => <button
+              aria-selected={organization.id === activeOrganizationId}
+              className={`sidebar-company-option${organization.id === activeOrganizationId ? " is-active" : ""}`}
+              disabled={switchingOrganization || !organization.is_active}
+              key={organization.id}
+              onClick={() => void switchOrganization(organization.id)}
+              role="option"
+              type="button"
             >
-              {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
-            </select>}
-            {activeOrganization && <small className="sidebar-company-role">{roleLabel(activeOrganization.role)}</small>}
+              <OrganizationMark className="sidebar-company-option-mark" logoUrl={organization.logo_url} name={organization.name} />
+              <span><strong>{organization.name}</strong><small>{roleLabel(organization.role)}</small></span>
+              {organization.id === activeOrganizationId && <span aria-hidden="true" className="sidebar-company-check">✓</span>}
+            </button>)}
           </div>}
         </div>
 
-        {companyExpanded && <><div className="sidebar-project-heading">
+        <div className="sidebar-project-heading">
           <span>PROJEKTY</span>
           {canCreateProject && <button aria-label="Utwórz nowy projekt" className="sidebar-icon-button" onClick={() => setProjectModalOpen(true)} title="Nowy projekt" type="button">+</button>}
         </div>
         <nav className="sidebar-project-list" aria-label="Projekty firmy">
           {!activeOrganizationId ? (
             <p className="sidebar-empty">Wybierz firmę, aby zobaczyć projekty.</p>
+          ) : loadingProjects ? (
+            <p className="sidebar-empty" role="status">Ładowanie projektów…</p>
           ) : projects.length ? projects.map((project) => {
             const expanded = !!expandedProjects[project.id];
             const folders = (projectFolders[project.id] ?? []).filter((folder) => !folder.is_archived);
@@ -360,7 +419,7 @@ export function AppNav({ user }: { user: AppUser }) {
               Pokaż zarchiwizowane
             </label>
           )}
-        </nav></>}
+        </nav>
 
         <div className="sidebar-bottom">
           <Link className={`sidebar-utility-link${pathname.startsWith("/app/components") ? " is-active" : ""}`} href="/app/components" onClick={() => setMobileOpen(false)}>

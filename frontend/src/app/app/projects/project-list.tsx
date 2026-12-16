@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AppUser } from "@/app/app-nav";
 import { ProjectCreateModal } from "@/app/app/projects/project-create-modal";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { ORGANIZATION_CHANGED_EVENT } from "@/lib/organization-events";
 
 type Project = {
   id: string;
@@ -30,8 +31,10 @@ export default function ProjectList() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
+  const requestVersion = useRef(0);
 
   const load = useCallback(async () => {
+    const version = ++requestVersion.current;
     try {
       const [me, organization, result] = await Promise.all([
         apiRequest<{ user: AppUser }>("/api/v1/auth/me/"),
@@ -40,10 +43,13 @@ export default function ProjectList() {
           `/api/v1/projects/${showArchived ? "?include_archived=true" : ""}`,
         ),
       ]);
+      if (version !== requestVersion.current) return;
+      setError("");
       setUser(me.user);
       setCompanyRole(organization.role);
       setProjects(result.projects);
     } catch (requestError) {
+      if (version !== requestVersion.current) return;
       setError(apiErrorMessage(requestError));
       if (apiErrorMessage(requestError).toLowerCase().includes("zaloguj")) {
         router.replace("/login");
@@ -53,7 +59,9 @@ export default function ProjectList() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timer);
+    function organizationChanged() { void load(); }
+    window.addEventListener(ORGANIZATION_CHANGED_EVENT, organizationChanged);
+    return () => { window.clearTimeout(timer); window.removeEventListener(ORGANIZATION_CHANGED_EVENT, organizationChanged); };
   }, [load]);
 
   async function setArchived(project: Project, archived: boolean) {

@@ -1,10 +1,14 @@
+from django.http import FileResponse
+from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import NotFound
 from rest_framework.exceptions import PermissionDenied as ApiPermissionDenied
 from rest_framework.exceptions import ValidationError as ApiValidationError
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
+from files_notes.storage import file_path
 from organizations.application.access import (
     membership_for,
     require_active_context,
@@ -19,6 +23,7 @@ from organizations.application.invitations import (
 from organizations.application.memberships import update_membership
 from organizations.application.organizations import (
     create_organization_for_platform_admin,
+    set_organization_active,
     update_organization,
 )
 from organizations.application.user_provisioning import create_company_user
@@ -29,6 +34,7 @@ from organizations.serializers import (
     OrganizationInvitationSerializer,
     OrganizationMembershipSerializer,
     OrganizationMembershipUpdateSerializer,
+    OrganizationStatusSerializer,
     OrganizationSummarySerializer,
     OrganizationUpdateSerializer,
     PlatformOrganizationCreateSerializer,
@@ -39,9 +45,13 @@ from organizations.serializers import (
 @permission_classes([IsAuthenticated])
 def organization_list_view(request):
     if request.user.is_platform_admin:
+        include_archived = request.query_params.get("include_archived") == "true"
+        organization_query = Organization.objects.all()
+        if not include_archived:
+            organization_query = organization_query.filter(is_active=True)
         organizations = [
             {**OrganizationSummarySerializer(org).data, "role": OrganizationMembership.Role.ADMIN}
-            for org in Organization.objects.filter(is_active=True)
+            for org in organization_query
         ]
         active_id = request.session.get("active_organization_id")
         if active_id and not any(item["id"] == str(active_id) for item in organizations):
@@ -95,7 +105,8 @@ def platform_organization_create_view(request):
     organization = create_organization_for_platform_admin(
         actor=request.user,
         name=payload.validated_data["name"],
-        owner_email=payload.validated_data["owner_email"],
+        owner_email=payload.validated_data.get("owner_email", ""),
+        logo_upload=payload.validated_data.get("logo"),
     )
     return Response(
         {
@@ -104,6 +115,52 @@ def platform_organization_create_view(request):
         },
         status=status.HTTP_201_CREATED,
     )
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminUser])
+def platform_organization_status_view(request, organization_id):
+    payload = OrganizationStatusSerializer(data=request.data)
+    payload.is_valid(raise_exception=True)
+    organization = get_object_or_404(Organization, pk=organization_id)
+    organization = set_organization_active(
+        actor=request.user,
+        organization=organization,
+        is_active=payload.validated_data["is_active"],
+    )
+    if not organization.is_active and request.session.get("active_organization_id") == str(
+        organization.id
+    ):
+        request.session.pop("active_organization_id", None)
+    return Response(OrganizationSummarySerializer(organization).data)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def organization_logo_view(request, organization_id):
+    organization = get_object_or_404(Organization, pk=organization_id)
+    if request.user.is_platform_admin:
+        allowed = True
+    else:
+        allowed = organization.is_active and OrganizationMembership.objects.filter(
+            organization=organization,
+            user=request.user,
+            is_active=True,
+        ).exists()
+    if not allowed or not organization.logo_storage_key:
+        raise NotFound()
+    try:
+        path = file_path(
+            organization_id=organization.id,
+            storage_key=organization.logo_storage_key,
+        )
+        image = path.open("rb")
+    except (OSError, ValueError):
+        raise NotFound() from None
+    response = FileResponse(image, content_type=organization.logo_content_type)
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @api_view(["GET", "PATCH"])
