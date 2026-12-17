@@ -5,16 +5,19 @@ from urllib.parse import urlsplit
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import F, Q
 
 from catalog_costs.application.stock import MAX_STOCK, adjust_project_stock, adjust_stock
 from catalog_costs.models import (
     Component,
     FolderComponent,
     PriceHistory,
+    StockMovement,
     generate_warehouse_number,
 )
 from organizations.application.access import OrganizationContext, require_company_admin
 from organizations.application.audit import record_event
+from organizations.application.resource_access import lock_active_organization_for_resource_write
 from projects.application.authorization import COMPANY_ROLES
 from projects.application.file_access import folder_resource_scope
 
@@ -274,6 +277,53 @@ def set_component_archived(*, context: OrganizationContext, component: Component
     return component
 
 
+@transaction.atomic
+def delete_component(*, context: OrganizationContext, component_id):
+    _require_catalog_manager(context)
+    lock_active_organization_for_resource_write(organization_id=context.organization.id)
+    component = Component.objects.select_for_update().get(
+        id=component_id, organization=context.organization
+    )
+    rows = FolderComponent.objects.filter(component=component)
+    if rows.exclude(
+        organization=context.organization,
+        project__organization=context.organization,
+        folder__organization=context.organization,
+        folder__project_id=F("project_id"),
+    ).exists():
+        raise PermissionDenied("Wykryto dane spoza aktywnej firmy.")
+    if rows.filter(is_archived=False).exists():
+        raise ValidationError(
+            "Komponent jest używany w folderze projektu. Usuń go najpierw z folderów "
+            "lub zarchiwizuj komponent w katalogu."
+        )
+    prices = PriceHistory.objects.filter(Q(component=component) | Q(folder_component__in=rows))
+    movements = StockMovement.objects.filter(component=component)
+    if prices.exclude(organization=context.organization).exists() or movements.exclude(
+        organization=context.organization
+    ).exists():
+        raise PermissionDenied("Wykryto dane spoza aktywnej firmy.")
+    component_id = component.id
+    metadata = {
+        "name": component.name,
+        "price_history_count": prices.count(),
+        "stock_movement_count": movements.count(),
+        "archived_folder_row_count": rows.count(),
+        "stock_quantity": component.stock_quantity,
+    }
+    prices.delete()
+    rows.delete()
+    component.delete()
+    record_event(
+        organization=context.organization,
+        actor=context.membership.user,
+        action="component.deleted",
+        target_type="component",
+        target_id=component_id,
+        metadata=metadata,
+    )
+
+
 def _folder_component_queryset(*, context: OrganizationContext, folder_id, include_archived=False):
     scope = _folder_scope(context=context, folder_id=folder_id)
     rows = FolderComponent.objects.filter(
@@ -348,7 +398,8 @@ def add_folder_component(
     item_url=None,
 ) -> FolderComponent:
     scope = _folder_scope(context=context, folder_id=folder_id, write=True)
-    component = Component.objects.filter(
+    lock_active_organization_for_resource_write(organization_id=scope.organization_id)
+    component = Component.objects.select_for_update().filter(
         id=component_id, organization_id=scope.organization_id, is_archived=False
     ).first()
     if component is None:

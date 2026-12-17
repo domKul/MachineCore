@@ -15,6 +15,7 @@ from catalog_costs.application.workspace import (
     component_history,
     component_queryset,
     create_component,
+    delete_component,
     folder_component_history,
     folder_component_summary,
     set_component_archived,
@@ -112,13 +113,16 @@ def component_list_create_view(request):
     return Response(ComponentSerializer(component).data, status=status.HTTP_201_CREATED)
 
 
-@api_view(["GET", "PATCH"])
+@api_view(["GET", "PATCH", "DELETE"])
 @permission_classes([IsAuthenticated])
 def component_detail_view(request, component_id):
     context = require_active_context(request)
     component = _component_for_context(context, component_id)
     if request.method == "GET":
         return Response(ComponentSerializer(component).data)
+    if request.method == "DELETE":
+        delete_component(context=context, component_id=component.id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
     serializer = ComponentUpdateSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     component = update_component(context=context, component=component, **serializer.validated_data)
