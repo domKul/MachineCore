@@ -46,6 +46,24 @@ def create_component(client, *, name="Silnik", **overrides):
 
 
 @pytest.mark.django_db
+def test_new_component_can_have_audited_initial_stock(catalog_workspace):
+    owner, organization, _project, _folder, client = catalog_workspace
+    response = create_component(client, initial_stock_quantity=12)
+    assert response.status_code == 201
+    assert response.json()["stock_quantity"] == 12
+    component = Component.objects.get(id=response.json()["id"])
+    movement = StockMovement.objects.get(component=component)
+    assert movement.organization == organization
+    assert movement.actor == owner
+    assert (movement.delta, movement.previous_quantity, movement.new_quantity) == (12, 0, 12)
+    assert create_component(client, initial_stock_quantity=-1).status_code == 400
+    assert create_component(client, initial_stock_quantity=1.5).status_code == 400
+    default = create_component(client, name="Czujnik")
+    assert default.json()["stock_quantity"] == 0
+    assert not StockMovement.objects.filter(component_id=default.json()["id"]).exists()
+
+
+@pytest.mark.django_db
 def test_project_stock_source_tracks_quantity_and_returns_on_removal(catalog_workspace):
     _owner, organization, _project, folder, client = catalog_workspace
     component = Component.objects.create(

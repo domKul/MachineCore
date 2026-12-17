@@ -86,6 +86,9 @@ The catalog offers **Wszystkie QR · PDF** for printable labels, including archi
 
 ## Źródło komponentu w folderze
 
+Przy tworzeniu części w katalogu pole „Stan początkowy (szt.)” pozwala wpisać
+liczbę dostępnych sztuk. Dodatni stan początkowy jest zapisywany w audycie.
+
 Formularz dodawania komponentu pozwala wybrać pobranie ze stanu magazynowego
 lub inną pozycję katalogową bez zmiany stanu. Przy pobraniu lista pokazuje
 numery i dostępne sztuki. Zmiana ilości i usunięcie pozycji aktualizują stan.

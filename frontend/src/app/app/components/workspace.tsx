@@ -46,6 +46,7 @@ export default function CatalogWorkspace() {
   const [canManage, setCanManage] = useState(false);
   const [defaultCurrency, setDefaultCurrency] = useState("PLN");
   const [draft, setDraft] = useState<Draft>(emptyDraft());
+  const [initialStock, setInitialStock] = useState("0");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [includeArchived, setIncludeArchived] = useState(false);
@@ -99,6 +100,7 @@ export default function CatalogWorkspace() {
   function cancelEdit() {
     setEditingId(null);
     setDraft(emptyDraft(defaultCurrency));
+    setInitialStock("0");
     setEditorOpen(false);
   }
 
@@ -107,7 +109,11 @@ export default function CatalogWorkspace() {
     setError("");
     setNotice("");
     setPending(true);
-    const payload = { ...draft, default_unit_price: draft.default_unit_price.trim() || null };
+    const payload = {
+      ...draft,
+      default_unit_price: draft.default_unit_price.trim() || null,
+      ...(!editingId ? { initial_stock_quantity: Number(initialStock) } : {}),
+    };
     try {
       if (editingId) {
         await apiRequest(`/api/v1/components/${editingId}/`, { method: "PATCH", body: JSON.stringify(payload) });
@@ -168,7 +174,13 @@ export default function CatalogWorkspace() {
         {!canManage && <p className="notice">Katalog możesz przeglądać. Administrator firmy zarządza jego wspólnymi pozycjami.</p>}
         {canManage && editorOpen && <section className="catalog-editor-panel" ref={editorRef}>
           <h2>{editingId ? "Edytuj część" : "Nowa część"}</h2>
-          <form onSubmit={saveComponent}><div className="catalog-table-scroll"><table className="catalog-table">
+          <form onSubmit={saveComponent}>
+            {!editingId && <div className="form-stack">
+              <label htmlFor="initial-stock">Stan początkowy (szt.)</label>
+              <input id="initial-stock" type="number" min="0" max="2147483647" step="1" required
+                value={initialStock} onChange={(event) => setInitialStock(event.target.value)} />
+            </div>}
+            <div className="catalog-table-scroll"><table className="catalog-table">
             <tbody>{editorRow}</tbody>
           </table></div></form>
         </section>}

@@ -1,11 +1,12 @@
 import re
+import uuid
 from decimal import Decimal, localcontext
 from urllib.parse import urlsplit
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 
-from catalog_costs.application.stock import MAX_STOCK, adjust_project_stock
+from catalog_costs.application.stock import MAX_STOCK, adjust_project_stock, adjust_stock
 from catalog_costs.models import (
     Component,
     FolderComponent,
@@ -97,8 +98,11 @@ def create_component(
     product_url="",
     photo_url="",
     documentation_url="",
+    initial_stock_quantity=0,
 ) -> Component:
     _require_catalog_manager(context)
+    if not isinstance(initial_stock_quantity, int) or not 0 <= initial_stock_quantity <= MAX_STOCK:
+        raise ValidationError({"initial_stock_quantity": "Podaj poprawną liczbę sztuk."})
     if default_unit_price is not None and default_unit_price < 0:
         raise ValidationError({"default_unit_price": "Cena nie może być ujemna."})
     component = Component(
@@ -127,6 +131,13 @@ def create_component(
             component.warehouse_number = generate_warehouse_number()
     else:
         raise ValidationError("Nie udało się nadać numeru magazynowego. Spróbuj ponownie.")
+    if initial_stock_quantity:
+        component = adjust_stock(
+            context=context,
+            reference=str(component.id),
+            delta=initial_stock_quantity,
+            request_id=uuid.uuid4(),
+        )
     if component.default_unit_price is not None:
         _record_price_change(
             context=context,
