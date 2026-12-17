@@ -28,10 +28,31 @@ def warehouse_component(*, context: OrganizationContext, reference: str, lock=Fa
 @transaction.atomic
 def adjust_stock(*, context: OrganizationContext, reference: str, delta: int, request_id):
     require_company_admin(context)
+    return _adjust_stock(context=context, reference=reference, delta=delta, request_id=request_id)
+
+
+@transaction.atomic
+def adjust_project_stock(*, context: OrganizationContext, component_id, delta: int):
+    """Apply a change authorized by the caller's project-folder write scope."""
+    return _adjust_stock(
+        context=context,
+        reference=str(component_id),
+        delta=delta,
+        request_id=uuid.uuid4(),
+        allow_archived=delta > 0,
+    )
+
+
+def _adjust_stock(*, context, reference, delta, request_id, allow_archived=False):
     if not delta or abs(delta) > MAX_STOCK:
         raise ValidationError({"delta": "Podaj dodatnią lub ujemną liczbę sztuk."})
     lock_active_organization_for_resource_write(organization_id=context.organization.id)
-    component = warehouse_component(context=context, reference=reference, lock=True)
+    if allow_archived:
+        component = Component.objects.select_for_update().get(
+            id=reference, organization=context.organization
+        )
+    else:
+        component = warehouse_component(context=context, reference=reference, lock=True)
     existing = StockMovement.objects.filter(
         organization=context.organization, component=component, request_id=request_id
     ).first()

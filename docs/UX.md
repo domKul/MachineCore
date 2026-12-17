@@ -83,3 +83,9 @@ Printed labels depend on the MachineCore hostname remaining available. If the ho
 When a user has one active company and no current selection, entering Magazyn or opening a part from a QR label selects that company automatically. With several companies, the current selection is retained and users can choose another in Strona.
 
 The catalog offers **Wszystkie QR · PDF** for printable labels, including archived parts marked as such. **Tryb audytowy** lets company administrators download the stock movement history with timestamps, quantities, previous and new counts, and the actor. **Inwentaryzacja · PDF** lists all parts with their manufacturer number, warehouse ID, stock count and archive status. Other company members can download inventory and QR labels.
+
+## Źródło komponentu w folderze
+
+Formularz dodawania komponentu pozwala wybrać pobranie ze stanu magazynowego
+lub inną pozycję katalogową bez zmiany stanu. Przy pobraniu lista pokazuje
+numery i dostępne sztuki. Zmiana ilości i usunięcie pozycji aktualizują stan.

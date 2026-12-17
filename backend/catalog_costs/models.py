@@ -99,6 +99,7 @@ class FolderComponent(models.Model):
         "projects.Folder", on_delete=models.CASCADE, related_name="folder_components"
     )
     component = models.ForeignKey(Component, on_delete=models.PROTECT, related_name="folder_rows")
+    from_stock = models.BooleanField(default=False)
     quantity = models.DecimalField(
         max_digits=18, decimal_places=4, validators=[MinValueValidator(Decimal("0.0001"))]
     )

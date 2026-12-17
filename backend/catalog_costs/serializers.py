@@ -68,6 +68,7 @@ class StockAdjustmentSerializer(serializers.Serializer):
 
 class FolderComponentCreateSerializer(serializers.Serializer):
     component_id = serializers.UUIDField()
+    from_stock = serializers.BooleanField(default=False)
     quantity = serializers.DecimalField(
         max_digits=18, decimal_places=4, min_value=Decimal("0.0001")
     )
@@ -110,6 +111,7 @@ class FolderComponentSerializer(serializers.ModelSerializer):
             "id",
             "folder_id",
             "component_id",
+            "from_stock",
             "component_name",
             "manufacturer",
             "part_number",
