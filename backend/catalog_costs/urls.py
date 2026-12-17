@@ -5,6 +5,11 @@ from catalog_costs import api
 urlpatterns = [
     path("components/", api.component_list_create_view, name="component-list-create"),
     path(
+        "components/warehouse/reports/<str:report>/",
+        api.warehouse_report_view,
+        name="warehouse-report",
+    ),
+    path(
         "components/warehouse/<str:reference>/",
         api.warehouse_component_view,
         name="warehouse-component",

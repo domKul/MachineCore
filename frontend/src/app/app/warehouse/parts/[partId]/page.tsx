@@ -7,6 +7,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { WarehouseQrLabel } from "@/components/warehouse-qr-label";
 import { WarehouseStockActions } from "@/components/warehouse-stock-actions";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { resolveWarehouseCompany } from "@/lib/warehouse-company";
 import { warehousePartPath } from "@/lib/warehouse-qr";
 
 type Part = {
@@ -29,11 +30,18 @@ function WarehousePartDetails({ partId }: { partId: string }) {
   useEffect(() => {
     const controller = new AbortController();
     if (!validId) return () => controller.abort();
-    apiRequest<Part>(`/api/v1/components/warehouse/${partId}/`, { signal: controller.signal })
-      .then(data => { if (!controller.signal.aborted) setPart(data); })
-      .catch(reason => {
-        if (!controller.signal.aborted) setError(apiErrorMessage(reason));
+    async function load() {
+      const company = await resolveWarehouseCompany(controller.signal);
+      if (controller.signal.aborted) return;
+      if (!company) throw new Error("Wybierz aktywną firmę w trybie Strona.");
+      const data = await apiRequest<Part>(`/api/v1/components/warehouse/${partId}/`, {
+        signal: controller.signal,
       });
+      if (!controller.signal.aborted) setPart(data);
+    }
+    void load().catch(reason => {
+      if (!controller.signal.aborted) setError(apiErrorMessage(reason));
+    });
     return () => controller.abort();
   }, [partId, attempt, validId]);
 
@@ -46,6 +54,7 @@ function WarehousePartDetails({ partId }: { partId: string }) {
     {error || !validId ? <>
       <h1>Nie można otworzyć części</h1>
       <p className="form-error" role="alert">{error || "Nieprawidłowy identyfikator części."}</p>
+      <Link className="button button-quiet" href="/app">Wybierz firmę w trybie Strona</Link>
       {validId && <button className="button button-secondary" onClick={() => {
         setError(""); setPart(null); setAttempt(value => value + 1);
       }}>Spróbuj ponownie</button>}

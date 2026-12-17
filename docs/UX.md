@@ -79,3 +79,7 @@ Magazyn lists active catalog parts for the current company. Change companies in 
 The catalog lists part names in compact rows. Expanding a row reveals its data, stock and actions. Opening another row closes the previous one. The scanner is available on devices with a coarse primary pointer. **Pobierz QR** downloads a 1024 pixel PNG named after the part. The warehouse detail also supports printing a shelf label. Old UUID labels continue to open the corresponding part after login. Archived parts are unavailable in Magazyn until restored.
 
 Printed labels depend on the MachineCore hostname remaining available. If the hostname changes, retain the old hostname or reprint labels.
+
+When a user has one active company and no current selection, entering Magazyn or opening a part from a QR label selects that company automatically. With several companies, the current selection is retained and users can choose another in Strona.
+
+The catalog offers **Wszystkie QR · PDF** for printable labels, including archived parts marked as such. **Tryb audytowy** lets company administrators download the stock movement history with timestamps, quantities, previous and new counts, and the actor. **Inwentaryzacja · PDF** lists all parts with their manufacturer number, warehouse ID, stock count and archive status. Other company members can download inventory and QR labels.

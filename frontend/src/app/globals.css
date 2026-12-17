@@ -1542,3 +1542,19 @@ td { color: #d9e0ea; }
   .catalog-expand-content, .catalog-expand-chevron { transition: none; }
 }
 .catalog-expand-inner .catalog-links:empty { display: none; }
+
+.warehouse-report-actions, .warehouse-report-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.warehouse-reports-panel {
+  flex: 1 1 100%;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.warehouse-reports-panel h2 { margin: 0; font-size: 19px; }
+.warehouse-reports-panel p { margin: 6px 0 14px; color: var(--muted); }

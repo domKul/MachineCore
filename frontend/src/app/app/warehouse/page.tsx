@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { WarehouseQrScanner } from "@/components/warehouse-qr-scanner";
+import { resolveWarehouseCompany } from "@/lib/warehouse-company";
 import { warehousePartPath } from "@/lib/warehouse-qr";
 import { useEffect, useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
@@ -10,7 +11,6 @@ import { apiErrorMessage, apiRequest } from "@/lib/api";
 
 type Part = { id: string; warehouse_number: string; stock_quantity: number; name: string; manufacturer: string; part_number: string; description: string };
 type Results = { components: Part[]; next_offset: number | null };
-type Companies = { active_organization_id: string | null; organizations: { id: string; name: string }[] };
 const limit = 10;
 
 export default function WarehousePage() {
@@ -35,9 +35,8 @@ export default function WarehousePage() {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    apiRequest<Companies>("/api/v1/organizations/", { signal }).then((data) => {
+    resolveWarehouseCompany(signal).then(active => {
       if (signal.aborted) return;
-      const active = data.organizations.find(item => item.id === data.active_organization_id);
       if (active) setCompany(active.name);
       else setError("Wybierz aktywną firmę w trybie Strona.");
     }).catch(reason => {

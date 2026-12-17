@@ -1,7 +1,9 @@
+from uuid import uuid4
+
 import pytest
 from rest_framework.test import APIClient
 
-from catalog_costs.models import FolderComponent, PriceHistory
+from catalog_costs.models import Component, FolderComponent, PriceHistory
 from organizations.models import Organization, OrganizationMembership
 from projects.models import Folder, Project, ProjectMembership
 from users.models import User
@@ -228,3 +230,44 @@ def test_catalog_and_folder_rows_enforce_roles_and_tenant_scope(catalog_workspac
         ).status_code
         == 404
     )
+
+
+@pytest.mark.django_db
+def test_warehouse_reports_are_scoped_and_audit_requires_admin(catalog_workspace, monkeypatch):
+    from catalog_costs.application import reports
+
+    owner, organization, _project, _folder, client = catalog_workspace
+    own = Component.objects.create(organization=organization, name="Silnik Łódź", currency="PLN")
+    other = Organization.objects.create(name="Inna firma", slug="inna")
+    foreign = Component.objects.create(organization=other, name="Obca część", currency="PLN")
+    adjustment = client.post(
+        f"/api/v1/components/warehouse/{own.warehouse_number}/stock/",
+        {"delta": 4, "request_id": str(uuid4())},
+        format="json",
+    )
+    assert adjustment.status_code == 200
+
+    captured = []
+    original = reports._table_pdf
+
+    def capture_rows(title, company, headers, rows, widths, *args):
+        rows = list(rows)
+        captured.extend(rows)
+        return original(title, company, headers, rows, widths, *args)
+
+    monkeypatch.setattr(reports, "_table_pdf", capture_rows)
+    for report in ("inventory", "audit", "labels"):
+        response = client.get(f"/api/v1/components/warehouse/reports/{report}/")
+        assert response.status_code == 200
+        assert response["Content-Type"] == "application/pdf"
+        assert b"".join(response.streaming_content).startswith(b"%PDF-")
+    assert any("Silnik Łódź" in row for row in captured)
+    assert all("Obca część" not in row and foreign.warehouse_number not in row for row in captured)
+
+    observer = User.objects.create_user(email="observer@example.com", password="a-strong-password")
+    OrganizationMembership.objects.create(
+        organization=organization, user=observer, role=OrganizationMembership.Role.OBSERVER
+    )
+    observer_client = active_client(observer, organization)
+    assert observer_client.get("/api/v1/components/warehouse/reports/audit/").status_code == 403
+    assert observer_client.get("/api/v1/components/warehouse/reports/inventory/").status_code == 200
