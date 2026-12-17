@@ -32,7 +32,7 @@ class ComponentSerializer(serializers.ModelSerializer):
         ]
 
 
-class ComponentCreateSerializer(serializers.Serializer):
+class ComponentFieldsSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=240, trim_whitespace=True)
     manufacturer = serializers.CharField(max_length=200, required=False, allow_blank=True)
     part_number = serializers.CharField(max_length=160, required=False, allow_blank=True)
@@ -48,7 +48,13 @@ class ComponentCreateSerializer(serializers.Serializer):
     documentation_url = serializers.URLField(max_length=2048, required=False, allow_blank=True)
 
 
-class ComponentUpdateSerializer(ComponentCreateSerializer):
+class ComponentCreateSerializer(ComponentFieldsSerializer):
+    initial_stock_quantity = serializers.IntegerField(
+        min_value=0, max_value=2_147_483_647, default=0
+    )
+
+
+class ComponentUpdateSerializer(ComponentFieldsSerializer):
     name = serializers.CharField(max_length=240, trim_whitespace=True, required=False)
 
     def validate(self, attrs):
