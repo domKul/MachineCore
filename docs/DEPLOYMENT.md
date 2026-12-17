@@ -28,6 +28,34 @@ Use separate dev/prod configuration, health checks, resource bounds, structured 
 
 For a clean installation, apply migrations and explicitly run `python manage.py bootstrap_admin` with `MACHINECORE_ADMIN_EMAIL` and a strong `MACHINECORE_ADMIN_PASSWORD` supplied through the VPS secret store or a restricted environment file. The command creates only the first platform administrator and requires a password change at first login. Do not put these credentials in Git, command history, or deployment logs. After first login, the administrator can create organizations and provision users with temporary passwords; each provisioned user must replace the initial password before using any other API.
 
+## Poczta SMTP
+
+1. Wybierz dostawcę poczty transakcyjnej i zweryfikuj własną domenę nadawcy.
+   Dodaj rekordy SPF i DKIM według instrukcji dostawcy oraz skonfiguruj DMARC.
+2. W chronionym pliku `.env.production` ustaw wartości otrzymane od dostawcy.
+   Przykład dla SMTP z TLS na porcie 587
+
+   ```dotenv
+   DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+   DEFAULT_FROM_EMAIL=MachineCore <noreply@twoja-domena.pl>
+   DJANGO_EMAIL_HOST=smtp.twoj-dostawca.pl
+   DJANGO_EMAIL_PORT=587
+   DJANGO_EMAIL_USE_TLS=1
+   DJANGO_EMAIL_HOST_USER=login-smtp
+   DJANGO_EMAIL_HOST_PASSWORD=sekret-smtp
+   ```
+
+   Hasło SMTP przechowuj wyłącznie w magazynie sekretów lub chronionym pliku
+   na VPS. Sprawdź, czy serwer może łączyć się z portem dostawcy.
+3. Odtwórz kontener backendu z nowym środowiskiem. Sprawdź wysyłkę zaproszenia
+   na własny adres i dostarczenie wiadomości. Upewnij się, że link wskazuje
+   publiczny adres aplikacji w `FRONTEND_BASE_URL`.
+
+Zaproszenia, weryfikacja adresu i reset hasła korzystają z konfiguracji poczty.
+Bez SMTP domyślny backend wypisuje wiadomości do konsoli. Bezpośrednie
+tworzenie konta z hasłem tymczasowym obecnie nie wysyła wiadomości. Automatyczna
+wysyłka przy tworzeniu konta wymaga osobnego podłączenia tego procesu do poczty.
+
 ## Release runbook
 
 1. Confirm required CI checks pass on the exact approved commit. For the first clean deployment, review the exact task branch and use its immutable commit SHA.
