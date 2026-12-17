@@ -1,3 +1,4 @@
+import secrets
 import uuid
 from decimal import Decimal
 
@@ -8,6 +9,10 @@ from django.db.models import Q
 from django.utils import timezone
 
 
+def generate_warehouse_number():
+    return str(1_000_000_000 + secrets.randbelow(9_000_000_000))
+
+
 class Component(models.Model):
     class TaxBasis(models.TextChoices):
         UNKNOWN = "unknown", "Nieznana"
@@ -15,6 +20,10 @@ class Component(models.Model):
         GROSS = "gross", "Brutto"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    warehouse_number = models.CharField(
+        max_length=10, unique=True, default=generate_warehouse_number, editable=False
+    )
+    stock_quantity = models.PositiveIntegerField(default=0)
     organization = models.ForeignKey(
         "organizations.Organization", on_delete=models.PROTECT, related_name="components"
     )
@@ -51,6 +60,26 @@ class Component(models.Model):
             models.Index(fields=["organization", "is_archived", "name"]),
             models.Index(fields=["organization", "part_number"]),
         ]
+
+
+class StockMovement(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey("organizations.Organization", on_delete=models.PROTECT)
+    component = models.ForeignKey(
+        Component, on_delete=models.CASCADE, related_name="stock_movements"
+    )
+    request_id = models.UUIDField()
+    delta = models.IntegerField()
+    previous_quantity = models.PositiveIntegerField()
+    new_quantity = models.PositiveIntegerField()
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["component", "request_id"], name="unique_stock_request")
+        ]
+        ordering = ["-created_at"]
 
 
 class FolderComponent(models.Model):

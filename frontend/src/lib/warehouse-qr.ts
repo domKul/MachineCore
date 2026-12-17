@@ -1,8 +1,11 @@
-const partIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const partPathPattern = /^\/app\/warehouse\/parts\/([0-9a-f-]+)\/?$/i;
+const numberPattern = /^[1-9][0-9]{9}$/;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const partPathPattern = /^\/app\/warehouse\/parts\/([^/]+)\/?$/i;
 
 export function warehousePartPath(id: string): string | null {
-  return partIdPattern.test(id) ? `/app/warehouse/parts/${id.toLowerCase()}` : null;
+  return numberPattern.test(id) || uuidPattern.test(id)
+    ? `/app/warehouse/parts/${id.toLowerCase()}`
+    : null;
 }
 
 export function warehouseReturnPath(value: string | null): string | null {
