@@ -44,3 +44,7 @@ Configure monitoring for availability, database health, disk/file-volume growth,
 VPS provider, domain, capacity, SMTP provider, AI model, upload size/quota, antivirus service, and AI request/cost limits remain open decisions. Do not select operational values without measured need and owner approval.
 
 See `BACKUP_RECOVERY.md` for coordinated database/file recovery. Production deployment and migrations are outside Stage 0 and Stage 1.
+
+## Warehouse PDF reports
+
+The backend image includes DejaVu Sans fonts for Polish PDF text. Reports are generated on demand from the active company. QR links use `FRONTEND_BASE_URL`, which must match the public MachineCore hostname. Changing that hostname requires retaining the old address or printing new labels. Audit reports require company administrator permissions.

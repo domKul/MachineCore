@@ -1,4 +1,5 @@
 from django.db.models import F, Q
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -6,6 +7,7 @@ from rest_framework.exceptions import ValidationError as ApiValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from catalog_costs.application.reports import audit_pdf, inventory_pdf, qr_labels_pdf
 from catalog_costs.application.stock import adjust_stock, warehouse_component
 from catalog_costs.application.workspace import (
     add_folder_component,
@@ -32,7 +34,7 @@ from catalog_costs.serializers import (
     PriceHistorySerializer,
     StockAdjustmentSerializer,
 )
-from organizations.application.access import require_active_context
+from organizations.application.access import require_active_context, require_company_admin
 from projects.application.file_access import folder_resource_scope
 
 
@@ -145,6 +147,25 @@ def warehouse_adjust_stock_view(request, reference):
         **ComponentSerializer(component).data,
         "can_adjust_stock": can_manage_catalog(context),
     })
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def warehouse_report_view(request, report):
+    context = require_active_context(request)
+    reports = {
+        "labels": (qr_labels_pdf, "etykiety-qr.pdf"),
+        "inventory": (inventory_pdf, "inwentaryzacja.pdf"),
+        "audit": (audit_pdf, "audyt-magazynu.pdf"),
+    }
+    if report not in reports:
+        raise Http404
+    if report == "audit":
+        require_company_admin(context)
+    generate, filename = reports[report]
+    response = FileResponse(generate(context), as_attachment=True, filename=filename)
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @api_view(["POST"])

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
+import { WarehouseReportActions } from "@/components/warehouse-report-actions";
 import { WarehouseQrDownload } from "@/components/warehouse-qr-download";
 import { warehousePartPath } from "@/lib/warehouse-qr";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
@@ -160,6 +161,7 @@ export default function CatalogWorkspace() {
       <main className="content-wrap catalog-workspace">
         <nav className="breadcrumbs" aria-label="Okruszki nawigacyjne"><Link href="/app/projects">Projekty</Link><span aria-hidden="true">/</span><span>Katalog komponentów</span></nav>
         <div className="page-heading project-heading"><div><p className="eyebrow">Katalog firmy</p><h1>Komponenty</h1><p className="intro">Wspólna lista części. Cena katalogowa nie zmienia wcześniejszych pozycji w projektach.</p></div><div className="project-list-actions"><label className="checkbox-line"><input checked={includeArchived} onChange={(event) => { setOffset(0); setIncludeArchived(event.target.checked); }} type="checkbox" />Pokaż zarchiwizowane</label>{canManage && <button className="button button-primary" onClick={() => { setEditingId(null); setDraft(emptyDraft(defaultCurrency)); setEditorOpen(true); }} type="button">+ Dodaj komponent</button>}</div></div>
+        <WarehouseReportActions canManage={canManage} />
         {error && <p className="form-error" role="alert">{error}</p>}
         {notice && <p className="notice" role="status">{notice}</p>}
         <section className="catalog-toolbar"><label htmlFor="catalog-search">Szukaj po nazwie, producencie, numerze lub dostawcy</label><input id="catalog-search" onChange={(event) => { setOffset(0); setSearch(event.target.value); }} placeholder="np. serwomotor, ACME, M-104" value={search} /></section>
