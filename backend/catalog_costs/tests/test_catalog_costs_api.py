@@ -46,6 +46,28 @@ def create_component(client, *, name="Silnik", **overrides):
 
 
 @pytest.mark.django_db
+def test_permanent_component_deletion_preserves_active_project_rows(catalog_workspace):
+    _owner, organization, _project, folder, client = catalog_workspace
+    component = create_component(
+        client, default_unit_price="10", initial_stock_quantity=4
+    ).json()
+    url = f"/api/v1/components/{component['id']}/"
+    row = client.post(
+        f"/api/v1/folders/{folder.id}/components/",
+        {"component_id": component["id"], "quantity": "1", "unit": "szt.", "from_stock": True},
+        format="json",
+    ).json()
+    assert client.delete(url).status_code == 400
+    assert Component.objects.filter(id=component["id"], organization=organization).exists()
+    assert client.delete(f"/api/v1/folder-components/{row['id']}/").status_code == 204
+    assert client.delete(url).status_code == 204
+    assert not Component.objects.filter(id=component["id"]).exists()
+    assert not FolderComponent.objects.filter(id=row["id"]).exists()
+    assert not PriceHistory.objects.filter(component_id=component["id"]).exists()
+    assert not StockMovement.objects.filter(component_id=component["id"]).exists()
+
+
+@pytest.mark.django_db
 def test_new_component_can_have_audited_initial_stock(catalog_workspace):
     owner, organization, _project, _folder, client = catalog_workspace
     response = create_component(client, initial_stock_quantity=12)
@@ -281,6 +303,7 @@ def test_catalog_and_folder_rows_enforce_roles_and_tenant_scope(catalog_workspac
         == 200
     )
     assert create_component(editor_client, name="Globalny zapis").status_code == 403
+    assert editor_client.delete(f"/api/v1/components/{component['id']}/").status_code == 403
 
     foreign_user = User.objects.create_user(
         email="foreign@example.com", password="a-strong-password", is_active=True
@@ -291,6 +314,7 @@ def test_catalog_and_folder_rows_enforce_roles_and_tenant_scope(catalog_workspac
     )
     foreign_client = active_client(foreign_user, foreign_org)
     assert foreign_client.get(f"/api/v1/components/{component['id']}/").status_code == 404
+    assert foreign_client.delete(f"/api/v1/components/{component['id']}/").status_code == 404
     assert (
         foreign_client.patch(
             f"/api/v1/folder-components/{row['id']}/", {"quantity": "9"}, format="json"

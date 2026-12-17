@@ -6,7 +6,7 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import { WarehouseReportActions } from "@/components/warehouse-report-actions";
 import { WarehouseQrDownload } from "@/components/warehouse-qr-download";
 import { warehousePartPath } from "@/lib/warehouse-qr";
-import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { apiErrorMessage, apiRequest, RequestError } from "@/lib/api";
 
 type Component = {
   id: string;
@@ -138,6 +138,29 @@ export default function CatalogWorkspace() {
     } catch (requestError) { setError(apiErrorMessage(requestError)); }
   }
 
+  async function deleteComponent(component: Component) {
+    if (!window.confirm(`Trwale usunąć „${component.name}”? Historia ceny, ruchy i usunięte wcześniej pozycje folderów tej części zostaną skasowane. Tej operacji nie można cofnąć.`)) return;
+    setError("");
+    setNotice("");
+    setPending(true);
+    try {
+      await apiRequest(`/api/v1/components/${component.id}/`, { method: "DELETE" });
+      setExpandedId(null);
+      setHistories(current => {
+        const next = { ...current };
+        delete next[component.id];
+        return next;
+      });
+      setNotice("Komponent został trwale usunięty.");
+      if (components.length === 1 && offset > 0) setOffset(Math.max(0, offset - PAGE_SIZE));
+      else await load();
+    } catch (requestError) {
+      const details = requestError instanceof RequestError ? requestError.fields.non_field_errors : null;
+      setError(Array.isArray(details) ? details.map(String).join(" ") : apiErrorMessage(requestError));
+    }
+    finally { setPending(false); }
+  }
+
   async function toggleHistory(component: Component) {
     if (histories[component.id]) {
       setHistories((current) => { const next = { ...current }; delete next[component.id]; return next; });
@@ -223,6 +246,7 @@ export default function CatalogWorkspace() {
                       {canManage && <>
                         <button className="button button-quiet" onClick={() => beginEdit(component)} type="button">Edytuj</button>
                         <button className="button button-quiet" onClick={() => void setArchived(component)} type="button">{component.is_archived ? "Przywróć" : "Archiwizuj"}</button>
+                        <button className="button button-danger-quiet" disabled={pending} onClick={() => void deleteComponent(component)} type="button">Usuń trwale</button>
                       </>}
                     </div>
                     {histories[component.id] && <section className="price-history-panel">
