@@ -24,6 +24,15 @@ export default function WarehousePage() {
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
+    const mobilePointer = window.matchMedia("(pointer: coarse)");
+    function handlePointerChange(event: MediaQueryListEvent) {
+      if (!event.matches) setScanning(false);
+    }
+    mobilePointer.addEventListener("change", handlePointerChange);
+    return () => mobilePointer.removeEventListener("change", handlePointerChange);
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     apiRequest<Companies>("/api/v1/organizations/", { signal }).then((data) => {
@@ -68,8 +77,10 @@ export default function WarehousePage() {
       </header>
       <p className="eyebrow">{company}</p>
       <h1>Magazyn</h1>
-      <button className="button button-secondary" type="button" onClick={() => setScanning(value => !value)}>{scanning ? "Zamknij skaner" : "Skanuj kod QR"}</button>
-      {scanning && <WarehouseQrScanner onClose={() => setScanning(false)} onOpen={path => { setScanning(false); router.push(path); }} />}
+      <div className="warehouse-scan-control">
+        {!scanning && <button className="button button-secondary" type="button" onClick={() => setScanning(true)}>Skanuj kod QR</button>}
+        {scanning && <WarehouseQrScanner onClose={() => setScanning(false)} onOpen={path => { setScanning(false); router.push(path); }} />}
+      </div>
       <div className="form-stack">
         <label htmlFor="part-search">Szukaj części</label>
         <input id="part-search" type="search" disabled={!company} placeholder="Nazwa lub numer części" value={query} onChange={event => search(event.target.value)} />
