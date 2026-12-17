@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 
+from catalog_costs.application.stock import MAX_STOCK, adjust_project_stock
 from catalog_costs.models import (
     Component,
     FolderComponent,
@@ -17,6 +18,14 @@ from projects.application.authorization import COMPANY_ROLES
 from projects.application.file_access import folder_resource_scope
 
 _UNSET = object()
+
+
+def _stock_units(quantity, unit):
+    if quantity != quantity.to_integral_value() or not 1 <= quantity <= MAX_STOCK:
+        raise ValidationError({"quantity": "Ze stanu wybierz całkowitą liczbę sztuk."})
+    if unit.strip().lower() not in {"szt", "szt."}:
+        raise ValidationError({"unit": "Pozycja ze stanu musi mieć jednostkę szt."})
+    return int(quantity)
 
 
 def _clean_text(value: str, *, field: str, required: bool = False) -> str:
@@ -321,6 +330,7 @@ def add_folder_component(
     component_id,
     quantity: Decimal,
     unit: str,
+    from_stock=False,
     unit_price=_UNSET,
     currency=None,
     tax_basis=None,
@@ -339,6 +349,8 @@ def add_folder_component(
         raise ValidationError({"unit_price": "Cena nie może być ujemna."})
     if quantity <= 0:
         raise ValidationError({"quantity": "Ilość musi być większa od zera."})
+    if from_stock:
+        stock_units = _stock_units(quantity, unit)
     if FolderComponent.objects.filter(
         organization_id=scope.organization_id,
         project_id=scope.project_id,
@@ -352,6 +364,7 @@ def add_folder_component(
         project_id=scope.project_id,
         folder_id=scope.folder_id,
         component=component,
+        from_stock=from_stock,
         quantity=quantity,
         unit=_clean_text(unit, field="unit", required=True),
         unit_price=price,
@@ -362,6 +375,8 @@ def add_folder_component(
         ),
         created_by=context.membership.user,
     )
+    if from_stock:
+        adjust_project_stock(context=context, component_id=component.id, delta=-stock_units)
     if price is not None:
         _record_price_change(
             context=context,
@@ -391,7 +406,7 @@ def update_folder_component(*, context: OrganizationContext, row: FolderComponen
     if row.organization_id != scope.organization_id or row.project_id != scope.project_id:
         raise PermissionDenied("Pozycja nie należy do tego folderu.")
     row = (
-        FolderComponent.objects.select_for_update()
+        FolderComponent.objects.select_for_update(of=("self",))
         .select_related("component")
         .get(
             id=row.id,
@@ -401,6 +416,9 @@ def update_folder_component(*, context: OrganizationContext, row: FolderComponen
         )
     )
     old_price, old_currency, old_basis = row.unit_price, row.currency, row.tax_basis
+    old_quantity = row.quantity
+    if row.is_archived:
+        raise ValidationError("Nie można zmieniać usuniętej pozycji.")
     changes = dict(changes)
     for field in ("quantity", "unit"):
         if field in changes:
@@ -424,6 +442,10 @@ def update_folder_component(*, context: OrganizationContext, row: FolderComponen
         raise ValidationError({"unit_price": "Cena nie może być ujemna."})
     if row.quantity <= 0:
         raise ValidationError({"quantity": "Ilość musi być większa od zera."})
+    if row.from_stock:
+        difference = _stock_units(old_quantity, row.unit) - _stock_units(row.quantity, row.unit)
+        if difference:
+            adjust_project_stock(context=context, component_id=row.component_id, delta=difference)
     row.save(update_fields=[*changes.keys(), "updated_at"])
     if old_price != row.unit_price or old_currency != row.currency or old_basis != row.tax_basis:
         _record_price_change(
@@ -449,6 +471,7 @@ def update_folder_component(*, context: OrganizationContext, row: FolderComponen
 
 
 @transaction.atomic
+@transaction.atomic
 def set_folder_component_archived(*, context: OrganizationContext, row: FolderComponent):
     scope = _folder_scope(context=context, folder_id=row.folder_id, write=True)
     if (
@@ -457,8 +480,17 @@ def set_folder_component_archived(*, context: OrganizationContext, row: FolderCo
         or row.folder_id != scope.folder_id
     ):
         raise PermissionDenied("Pozycja nie należy do tej firmy.")
+    row = FolderComponent.objects.select_for_update().get(
+        id=row.id, organization_id=scope.organization_id, folder_id=scope.folder_id
+    )
     if row.is_archived:
         return row
+    if row.from_stock:
+        adjust_project_stock(
+            context=context,
+            component_id=row.component_id,
+            delta=_stock_units(row.quantity, row.unit),
+        )
     row.is_archived = True
     row.save(update_fields=["is_archived", "updated_at"])
     record_event(

@@ -3,7 +3,7 @@ from uuid import uuid4
 import pytest
 from rest_framework.test import APIClient
 
-from catalog_costs.models import Component, FolderComponent, PriceHistory
+from catalog_costs.models import Component, FolderComponent, PriceHistory, StockMovement
 from organizations.models import Organization, OrganizationMembership
 from projects.models import Folder, Project, ProjectMembership
 from users.models import User
@@ -43,6 +43,55 @@ def create_component(client, *, name="Silnik", **overrides):
         {"name": name, "currency": "PLN", **overrides},
         format="json",
     )
+
+
+@pytest.mark.django_db
+def test_project_stock_source_tracks_quantity_and_returns_on_removal(catalog_workspace):
+    _owner, organization, _project, folder, client = catalog_workspace
+    component = Component.objects.create(
+        organization=organization, name="Silnik", currency="PLN", stock_quantity=5
+    )
+    url = f"/api/v1/folders/{folder.id}/components/"
+    payload = {
+        "component_id": str(component.id), "quantity": "3", "unit": "szt.", "from_stock": True
+    }
+    assert client.post(url, {**payload, "quantity": "1.5"}, format="json").status_code == 400
+    assert client.post(url, {**payload, "quantity": "6"}, format="json").status_code == 400
+    assert not FolderComponent.objects.exists()
+    response = client.post(url, payload, format="json")
+    assert response.status_code == 201
+    assert response.json()["from_stock"] is True
+    row_url = f"/api/v1/folder-components/{response.json()['id']}/"
+    component.refresh_from_db()
+    assert component.stock_quantity == 2
+    assert client.patch(row_url, {"quantity": "6"}, format="json").status_code == 400
+    assert client.patch(row_url, {"quantity": "2"}, format="json").status_code == 200
+    component.refresh_from_db()
+    assert component.stock_quantity == 3
+    assert client.delete(row_url).status_code == 204
+    assert client.delete(row_url).status_code == 204
+    component.refresh_from_db()
+    assert component.stock_quantity == 5
+    movements = StockMovement.objects.filter(component=component).values_list("delta", flat=True)
+    assert list(movements) == [2, 1, -3]
+
+
+@pytest.mark.django_db
+def test_other_project_source_does_not_change_stock(catalog_workspace):
+    _owner, organization, _project, folder, client = catalog_workspace
+    component = Component.objects.create(
+        organization=organization, name="Czujnik", currency="PLN", stock_quantity=5
+    )
+    response = client.post(
+        f"/api/v1/folders/{folder.id}/components/",
+        {"component_id": str(component.id), "quantity": "2.5", "unit": "m", "from_stock": False},
+        format="json",
+    )
+    assert response.status_code == 201
+    assert response.json()["from_stock"] is False
+    component.refresh_from_db()
+    assert component.stock_quantity == 5
+    assert not StockMovement.objects.filter(component=component).exists()
 
 
 @pytest.mark.django_db
