@@ -14,6 +14,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [isEnteringApp, setIsEnteringApp] = useState(false);
@@ -25,7 +26,7 @@ export default function LoginPage() {
     try {
       const result = await apiRequest<{ user: { must_change_password: boolean } }>("/api/v1/auth/login/", {
         method: "POST",
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, remember_me: rememberMe }),
       });
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         setIsEnteringApp(true);
@@ -106,6 +107,10 @@ export default function LoginPage() {
             type="password"
             value={password}
           />
+          <label className="checkbox-line login-remember">
+            <input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} />
+            Zapamiętaj logowanie
+          </label>
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="button button-primary" disabled={pending} type="submit">
             {isEnteringApp ? "Otwieranie przestrzeni…" : pending ? "Logowanie…" : "Zaloguj się"}

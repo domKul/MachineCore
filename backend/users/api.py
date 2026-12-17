@@ -2,6 +2,7 @@ import hashlib
 import json
 import logging
 
+from django.conf import settings
 from django.contrib.auth import (
     authenticate,
     get_user_model,
@@ -22,7 +23,7 @@ from rest_framework.exceptions import PermissionDenied as ApiPermissionDenied
 from rest_framework.exceptions import ValidationError as ApiValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.serializers import CharField, EmailField, Serializer
+from rest_framework.serializers import BooleanField, CharField, EmailField, Serializer
 
 from organizations.application.invitations import (
     accept_invitation,
@@ -42,6 +43,7 @@ User = get_user_model()
 class LoginSerializer(Serializer):
     email = EmailField()
     password = CharField(trim_whitespace=False, write_only=True)
+    remember_me = BooleanField(default=False)
 
 
 class InvitationAcceptSerializer(Serializer):
@@ -137,6 +139,8 @@ def login_view(request):
     if user.email_verified_at is None:
         return _error(400, "invalid_credentials", "Nieprawidłowy e-mail lub hasło.")
     login(request, user)
+    expiry = settings.SESSION_COOKIE_AGE if payload.validated_data["remember_me"] else 0
+    request.session.set_expiry(expiry)
     return JsonResponse({"user": _user_payload(user)})
 
 
