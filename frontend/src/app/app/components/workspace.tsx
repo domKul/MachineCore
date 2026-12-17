@@ -55,6 +55,7 @@ export default function CatalogWorkspace() {
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -170,38 +171,58 @@ export default function CatalogWorkspace() {
           </table></div></form>
         </section>}
         {components.length ? <section className="catalog-cards" aria-label="Części katalogu">
-          {components.map(component => <article className={`catalog-card ${component.is_archived ? "is-archived" : ""}`} key={component.id}>
-            <div className="catalog-card-heading">
-              <div><p className="eyebrow">ID {component.warehouse_number}</p><h2>{component.name}</h2></div>
-              <span className="catalog-stock-badge">{component.stock_quantity} szt.</span>
-            </div>
-            {component.is_archived && <span className="catalog-archived-label">Zarchiwizowany</span>}
-            <dl className="catalog-card-data">
-              <div><dt>Producent</dt><dd>{component.manufacturer || "—"}</dd></div>
-              <div><dt>Numer producenta</dt><dd>{component.part_number || "—"}</dd></div>
-              <div><dt>Dostawca</dt><dd>{component.supplier || "—"}</dd></div>
-              <div><dt>Cena katalogowa</dt><dd>{formatPrice(component.default_unit_price, component.currency)} · {component.tax_basis === "net" ? "Netto" : component.tax_basis === "gross" ? "Brutto" : "Podstawa nieznana"}</dd></div>
-              <div className="catalog-card-description"><dt>Opis</dt><dd>{component.description || "—"}</dd></div>
-            </dl>
-            <div className="catalog-links">
-              {component.product_url && <a href={component.product_url} rel="noopener noreferrer" target="_blank">Produkt</a>}
-              {component.photo_url && <a href={component.photo_url} rel="noopener noreferrer" target="_blank">Zdjęcie</a>}
-              {component.documentation_url && <a href={component.documentation_url} rel="noopener noreferrer" target="_blank">Dokumentacja</a>}
-            </div>
-            <div className="catalog-card-actions">
-              <WarehouseQrDownload number={component.warehouse_number} name={component.name} />
-              {!component.is_archived && <Link className="button button-quiet" href={warehousePartPath(component.warehouse_number) ?? "/app/warehouse"}>Magazyn</Link>}
-              <button className="button button-quiet" onClick={() => void toggleHistory(component)} type="button">Historia ceny</button>
-              {canManage && <><button className="button button-quiet" onClick={() => beginEdit(component)} type="button">Edytuj</button>
-                <button className="button button-quiet" onClick={() => void setArchived(component)} type="button">{component.is_archived ? "Przywróć" : "Archiwizuj"}</button></>}
-            </div>
-            {histories[component.id] && <section className="price-history-panel"><h3>Historia ceny katalogowej</h3>
-              {histories[component.id].length ? <ul>{histories[component.id].map(entry => <li key={entry.id}>
-                <span>{formatPrice(entry.old_amount, entry.old_currency || component.currency)} → {formatPrice(entry.new_amount, entry.new_currency)}</span>
-                <small>{entry.actor_name} · {new Date(entry.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}</small>
-              </li>)}</ul> : <p className="empty-inline">Brak zmian cen.</p>}
-            </section>}
-          </article>)}
+          {components.map(component => {
+            const expanded = expandedId === component.id;
+            return (
+              <article className={`catalog-card ${component.is_archived ? "is-archived" : ""}`} key={component.id}>
+                <h2 className="catalog-card-title">
+                  <button className="catalog-expand-button" type="button" aria-expanded={expanded}
+                    aria-controls={`catalog-details-${component.id}`}
+                    onClick={() => setExpandedId(current => current === component.id ? null : component.id)}>
+                    <span>{component.name}</span><span className="catalog-expand-chevron" aria-hidden="true" />
+                  </button>
+                </h2>
+                <div id={`catalog-details-${component.id}`} className={`catalog-expand-content ${expanded ? "is-expanded" : ""}`}
+                  inert={!expanded} aria-hidden={!expanded}>
+                  <div className="catalog-expand-inner">
+                    <div className="catalog-card-heading">
+                      <p className="eyebrow">ID {component.warehouse_number}</p>
+                      <span className="catalog-stock-badge">{component.stock_quantity} szt.</span>
+                    </div>
+                    {component.is_archived && <span className="catalog-archived-label">Zarchiwizowany</span>}
+                    <dl className="catalog-card-data">
+                      <div><dt>Producent</dt><dd>{component.manufacturer || "—"}</dd></div>
+                      <div><dt>Numer producenta</dt><dd>{component.part_number || "—"}</dd></div>
+                      <div><dt>Dostawca</dt><dd>{component.supplier || "—"}</dd></div>
+                      <div><dt>Cena katalogowa</dt><dd>{formatPrice(component.default_unit_price, component.currency)} · {component.tax_basis === "net" ? "Netto" : component.tax_basis === "gross" ? "Brutto" : "Podstawa nieznana"}</dd></div>
+                      <div className="catalog-card-description"><dt>Opis</dt><dd>{component.description || "—"}</dd></div>
+                    </dl>
+                    <div className="catalog-links">
+                      {component.product_url && <a href={component.product_url} rel="noopener noreferrer" target="_blank">Produkt</a>}
+                      {component.photo_url && <a href={component.photo_url} rel="noopener noreferrer" target="_blank">Zdjęcie</a>}
+                      {component.documentation_url && <a href={component.documentation_url} rel="noopener noreferrer" target="_blank">Dokumentacja</a>}
+                    </div>
+                    <div className="catalog-card-actions">
+                      <WarehouseQrDownload number={component.warehouse_number} name={component.name} />
+                      {!component.is_archived && <Link className="button button-quiet" href={warehousePartPath(component.warehouse_number) ?? "/app/warehouse"}>Magazyn</Link>}
+                      <button className="button button-quiet" onClick={() => void toggleHistory(component)} type="button">Historia ceny</button>
+                      {canManage && <>
+                        <button className="button button-quiet" onClick={() => beginEdit(component)} type="button">Edytuj</button>
+                        <button className="button button-quiet" onClick={() => void setArchived(component)} type="button">{component.is_archived ? "Przywróć" : "Archiwizuj"}</button>
+                      </>}
+                    </div>
+                    {histories[component.id] && <section className="price-history-panel">
+                      <h3>Historia ceny katalogowej</h3>
+                      {histories[component.id].length ? <ul>{histories[component.id].map(entry => <li key={entry.id}>
+                        <span>{formatPrice(entry.old_amount, entry.old_currency || component.currency)} → {formatPrice(entry.new_amount, entry.new_currency)}</span>
+                        <small>{entry.actor_name} · {new Date(entry.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}</small>
+                      </li>)}</ul> : <p className="empty-inline">Brak zmian cen.</p>}
+                    </section>}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </section> : !editorOpen && <section className="empty-card"><h2>Brak komponentów</h2><p>{search || includeArchived ? "Nie znaleziono części dla tego wyszukiwania." : "Dodaj pierwszy komponent do wspólnego katalogu firmy."}</p></section>}
         <nav className="pagination-controls" aria-label="Stronicowanie katalogu"><button className="button button-secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))} type="button">Poprzednie</button><span>Pozycje {components.length ? offset + 1 : 0}–{offset + components.length}</span><button className="button button-secondary" disabled={nextOffset === null} onClick={() => nextOffset !== null && setOffset(nextOffset)} type="button">Następne</button></nav>
       </main>

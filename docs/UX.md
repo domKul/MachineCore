@@ -76,6 +76,6 @@ After login and any mandatory password change, a coarse primary pointer or viewp
 
 Magazyn lists active catalog parts for the current company. Change companies in Strona. Each part has a generated ten digit warehouse number and a stock count in pieces. Search accepts the warehouse number. Open a part or scan its QR code to choose **Dodaj sztuki** or **Odejmij sztuki**, enter a whole quantity and confirm. Company administrators can adjust stock. The initial count is zero until entered. The camera requires HTTPS and browser permission.
 
-The catalog shows part data and stock in cards. **Pobierz QR** downloads a 1024 pixel PNG named after the part. The warehouse detail also supports printing a shelf label. Old UUID labels continue to open the corresponding part after login. Archived parts are unavailable in Magazyn until restored.
+The catalog lists part names in compact rows. Expanding a row reveals its data, stock and actions. Opening another row closes the previous one. The scanner is available on devices with a coarse primary pointer. **Pobierz QR** downloads a 1024 pixel PNG named after the part. The warehouse detail also supports printing a shelf label. Old UUID labels continue to open the corresponding part after login. Archived parts are unavailable in Magazyn until restored.
 
 Printed labels depend on the MachineCore hostname remaining available. If the hostname changes, retain the old hostname or reprint labels.
