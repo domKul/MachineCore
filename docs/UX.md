@@ -92,3 +92,9 @@ liczbę dostępnych sztuk. Dodatni stan początkowy jest zapisywany w audycie.
 Formularz dodawania komponentu pozwala wybrać pobranie ze stanu magazynowego
 lub inną pozycję katalogową bez zmiany stanu. Przy pobraniu lista pokazuje
 numery i dostępne sztuki. Zmiana ilości i usunięcie pozycji aktualizują stan.
+
+## Logowanie na telefonie
+
+Formularz logowania jest wyświetlany nad pomniejszoną ilustracją projektu.
+Opcja „Zapamiętaj logowanie” utrzymuje sesję po zamknięciu przeglądarki
+przez maksymalnie 14 dni w domyślnej konfiguracji.

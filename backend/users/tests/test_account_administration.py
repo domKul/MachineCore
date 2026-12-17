@@ -1,4 +1,5 @@
 import pytest
+from django.conf import settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -19,6 +20,20 @@ def make_user(email, **kwargs):
         email_verified_at=timezone.now(),
         **kwargs,
     )
+
+
+@pytest.mark.parametrize("remember", [False, True])
+def test_login_remember_me_controls_cookie_lifetime(remember):
+    user = make_user("member@example.com")
+    client = APIClient()
+    response = client.post(
+        "/api/v1/auth/login/",
+        {"email": user.email, "password": "a-strong-test-password", "remember_me": remember},
+        format="json",
+    )
+    assert response.status_code == 200
+    cookie = response.cookies[settings.SESSION_COOKIE_NAME]
+    assert cookie["max-age"] == (settings.SESSION_COOKIE_AGE if remember else "")
 
 
 @pytest.fixture
