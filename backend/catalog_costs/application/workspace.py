@@ -3,9 +3,14 @@ from decimal import Decimal, localcontext
 from urllib.parse import urlsplit
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
-from catalog_costs.models import Component, FolderComponent, PriceHistory
+from catalog_costs.models import (
+    Component,
+    FolderComponent,
+    PriceHistory,
+    generate_warehouse_number,
+)
 from organizations.application.access import OrganizationContext, require_company_admin
 from organizations.application.audit import record_event
 from projects.application.authorization import COMPANY_ROLES
@@ -68,6 +73,7 @@ def component_queryset(*, context: OrganizationContext, include_archived=False):
     return components
 
 
+@transaction.atomic
 def create_component(
     *,
     context: OrganizationContext,
@@ -86,7 +92,7 @@ def create_component(
     _require_catalog_manager(context)
     if default_unit_price is not None and default_unit_price < 0:
         raise ValidationError({"default_unit_price": "Cena nie może być ujemna."})
-    component = Component.objects.create(
+    component = Component(
         organization=context.organization,
         name=_clean_text(name, field="name", required=True),
         manufacturer=_clean_text(manufacturer, field="manufacturer"),
@@ -101,6 +107,17 @@ def create_component(
         documentation_url=_web_url(documentation_url, field="documentation_url"),
         created_by=context.membership.user,
     )
+    for _ in range(10):
+        try:
+            with transaction.atomic():
+                component.save(force_insert=True)
+            break
+        except IntegrityError:
+            if not Component.objects.filter(warehouse_number=component.warehouse_number).exists():
+                raise
+            component.warehouse_number = generate_warehouse_number()
+    else:
+        raise ValidationError("Nie udało się nadać numeru magazynowego. Spróbuj ponownie.")
     if component.default_unit_price is not None:
         _record_price_change(
             context=context,

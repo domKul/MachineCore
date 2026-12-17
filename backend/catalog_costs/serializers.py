@@ -10,6 +10,8 @@ class ComponentSerializer(serializers.ModelSerializer):
         model = Component
         fields = [
             "id",
+            "warehouse_number",
+            "stock_quantity",
             "name",
             "manufacturer",
             "part_number",
@@ -25,7 +27,9 @@ class ComponentSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "is_archived", "created_at", "updated_at"]
+        read_only_fields = [
+            "id", "warehouse_number", "stock_quantity", "is_archived", "created_at", "updated_at"
+        ]
 
 
 class ComponentCreateSerializer(serializers.Serializer):
@@ -55,6 +59,11 @@ class ComponentUpdateSerializer(ComponentCreateSerializer):
 
 class ArchiveSerializer(serializers.Serializer):
     archived = serializers.BooleanField()
+
+
+class StockAdjustmentSerializer(serializers.Serializer):
+    delta = serializers.IntegerField(min_value=-2_147_483_647, max_value=2_147_483_647)
+    request_id = serializers.UUIDField()
 
 
 class FolderComponentCreateSerializer(serializers.Serializer):

@@ -58,7 +58,10 @@ export function WarehouseQrScanner({ onOpen, onClose }: { onOpen: (path: string)
   return <section className="warehouse-scanner" aria-label="Skaner QR">
     <h2>Skanuj etykietę QR</h2>
     <p>Skieruj aparat na kod części.</p>
-    <video ref={videoRef} autoPlay muted playsInline />
+    <div className="warehouse-camera-frame">
+      <video ref={videoRef} autoPlay muted playsInline />
+      <span className="warehouse-camera-guide" aria-hidden="true" />
+    </div>
     {error && <p className="form-error" role="alert">{error}</p>}
     <button className="button button-quiet" type="button" onClick={onClose}>Zamknij skaner</button>
   </section>;

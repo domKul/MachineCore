@@ -6,6 +6,7 @@ from rest_framework.exceptions import ValidationError as ApiValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from catalog_costs.application.stock import adjust_stock, warehouse_component
 from catalog_costs.application.workspace import (
     add_folder_component,
     can_manage_catalog,
@@ -29,6 +30,7 @@ from catalog_costs.serializers import (
     FolderComponentSerializer,
     FolderComponentUpdateSerializer,
     PriceHistorySerializer,
+    StockAdjustmentSerializer,
 )
 from organizations.application.access import require_active_context
 from projects.application.file_access import folder_resource_scope
@@ -76,6 +78,7 @@ def component_list_create_view(request):
                 Q(name__icontains=query)
                 | Q(manufacturer__icontains=query)
                 | Q(part_number__icontains=query)
+                | Q(warehouse_number__icontains=query)
                 | Q(supplier__icontains=query)
             )
         try:
@@ -118,6 +121,30 @@ def component_detail_view(request, component_id):
     serializer.is_valid(raise_exception=True)
     component = update_component(context=context, component=component, **serializer.validated_data)
     return Response(ComponentSerializer(component).data)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def warehouse_component_view(request, reference):
+    context = require_active_context(request)
+    component = warehouse_component(context=context, reference=reference)
+    return Response({
+        **ComponentSerializer(component).data,
+        "can_adjust_stock": can_manage_catalog(context),
+    })
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def warehouse_adjust_stock_view(request, reference):
+    context = require_active_context(request)
+    serializer = StockAdjustmentSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    component = adjust_stock(context=context, reference=reference, **serializer.validated_data)
+    return Response({
+        **ComponentSerializer(component).data,
+        "can_adjust_stock": can_manage_catalog(context),
+    })
 
 
 @api_view(["POST"])

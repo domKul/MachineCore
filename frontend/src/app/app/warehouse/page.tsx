@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 
-type Part = { id: string; name: string; manufacturer: string; part_number: string; description: string };
+type Part = { id: string; warehouse_number: string; stock_quantity: number; name: string; manufacturer: string; part_number: string; description: string };
 type Results = { components: Part[]; next_offset: number | null };
 type Companies = { active_organization_id: string | null; organizations: { id: string; name: string }[] };
 const limit = 10;
@@ -72,7 +72,7 @@ export default function WarehousePage() {
       {scanning && <WarehouseQrScanner onClose={() => setScanning(false)} onOpen={path => { setScanning(false); router.push(path); }} />}
       <div className="form-stack">
         <label htmlFor="part-search">Szukaj części</label>
-        <input id="part-search" type="search" disabled={!company} placeholder="Nazwa, producent lub numer części" value={query} onChange={event => search(event.target.value)} />
+        <input id="part-search" type="search" disabled={!company} placeholder="Nazwa lub numer części" value={query} onChange={event => search(event.target.value)} />
         {error ? <>
           <p role="alert" className="form-error">{error}</p>
           <button className="button button-secondary" onClick={() => { search(query); setRetry(retry + 1); }}>Spróbuj ponownie</button>
@@ -80,10 +80,11 @@ export default function WarehousePage() {
           {!results.components.length && <p role="status">Brak części do wyświetlenia.</p>}
           {results.components.map(part => (
             <details key={part.id}>
-              <summary>{part.name}<small>{[part.manufacturer, part.part_number].filter(Boolean).join(" · ")}</small></summary>
+              <summary>{part.name}<small>ID {part.warehouse_number} · {part.stock_quantity} szt.</small><small>{[part.manufacturer, part.part_number].filter(Boolean).join(" · ")}</small></summary>
               <p>{part.description}</p>
-              <small>ID części · {part.id}</small>
-              <Link className="button button-secondary" href={warehousePartPath(part.id) ?? "/app/warehouse"}>Szczegóły i etykieta QR</Link>
+              <small>ID części · {part.warehouse_number}</small>
+              <p>Stan: <strong>{part.stock_quantity} szt.</strong></p>
+              <Link className="button button-secondary" href={warehousePartPath(part.warehouse_number) ?? "/app/warehouse"}>Szczegóły i etykieta QR</Link>
             </details>
           ))}
           {offset > 0 && <button className="button button-quiet" onClick={() => search(query, offset - limit)}>Poprzednie</button>}
