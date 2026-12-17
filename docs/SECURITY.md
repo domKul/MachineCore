@@ -10,6 +10,7 @@ Status: v2.0 architecture baseline accepted on 2026-12-09. Threat-model and veri
 - Use same-site Django sessions with `HttpOnly`, production `Secure`, deliberate `SameSite`, session rotation and server-side invalidation. Protect unsafe requests with CSRF middleware. Keep CORS deny-by-default.
 - Login defaults to a browser-session cookie. “Zapamiętaj logowanie” enables a persistent cookie for `SESSION_COOKIE_AGE` seconds, 14 days by default. Logout and account revocation still invalidate the server session.
 - Do not put session credentials or bearer tokens in `localStorage`; do not forward user cookies, authorization headers or client certificates to external sites.
+- The optional remembered login stores only the email address in that browser's local storage. Unchecking the option removes it. Passwords and session tokens are never stored there.
 - Apply login/reset throttles, neutral login errors, secure single-use reset/invitation tokens and session revocation when an account is disabled.
 - Authorize every action against organization membership, role, project scope and object ownership in backend code. UI visibility is not security.
 

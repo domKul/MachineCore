@@ -98,3 +98,5 @@ numery i dostępne sztuki. Zmiana ilości i usunięcie pozycji aktualizują stan
 Formularz logowania jest wyświetlany nad pomniejszoną ilustracją projektu.
 Opcja „Zapamiętaj logowanie” utrzymuje sesję po zamknięciu przeglądarki
 przez maksymalnie 14 dni w domyślnej konfiguracji.
+Po udanym logowaniu z zaznaczoną opcją adres e-mail pojawia się przy kolejnym
+logowaniu w tej przeglądarce. Odznaczenie usuwa zapamiętany adres.

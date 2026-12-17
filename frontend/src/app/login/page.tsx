@@ -5,10 +5,21 @@ import { loginRoute } from "@/lib/login-route";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
 import { apiErrorMessage, apiRequest } from "@/lib/api";
 import { BrandMark } from "@/components/brand-mark";
+
+const REMEMBERED_EMAIL_KEY = "machinecore.rememberedEmail";
+
+function storeRememberedEmail(email: string | null) {
+  try {
+    if (email) window.localStorage.setItem(REMEMBERED_EMAIL_KEY, email);
+    else window.localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+  } catch {
+    // Login remains available when browser storage is disabled.
+  }
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,6 +30,21 @@ export default function LoginPage() {
   const [pending, setPending] = useState(false);
   const [isEnteringApp, setIsEnteringApp] = useState(false);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const savedEmail = window.localStorage.getItem(REMEMBERED_EMAIL_KEY);
+        if (savedEmail) {
+          setEmail(savedEmail);
+          setRememberMe(true);
+        }
+      } catch {
+        // Browser storage may be unavailable.
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -28,6 +54,7 @@ export default function LoginPage() {
         method: "POST",
         body: JSON.stringify({ email, password, remember_me: rememberMe }),
       });
+      storeRememberedEmail(rememberMe ? email.trim() : null);
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         setIsEnteringApp(true);
         await new Promise((resolve) => window.setTimeout(resolve, 620));
@@ -108,7 +135,10 @@ export default function LoginPage() {
             value={password}
           />
           <label className="checkbox-line login-remember">
-            <input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} />
+            <input type="checkbox" checked={rememberMe} onChange={(event) => {
+              setRememberMe(event.target.checked);
+              if (!event.target.checked) storeRememberedEmail(null);
+            }} />
             Zapamiętaj logowanie
           </label>
           {error && <p className="form-error" role="alert">{error}</p>}
