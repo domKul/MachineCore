@@ -9,7 +9,6 @@ from catalog_costs.models import (
     Component,
     FolderComponent,
     PriceHistory,
-    StockMovement,
     generate_warehouse_number,
 )
 from organizations.application.access import OrganizationContext, require_company_admin

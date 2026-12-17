@@ -1,10 +1,11 @@
 import uuid
 
-import catalog_costs.models
 import django.db.models.deletion
 import django.utils.timezone
 from django.conf import settings
 from django.db import migrations, models
+
+import catalog_costs.models
 
 
 class Migration(migrations.Migration):
