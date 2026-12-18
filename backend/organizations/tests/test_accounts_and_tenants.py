@@ -189,6 +189,7 @@ def test_user_cannot_switch_to_company_without_membership(owner_and_organization
 
 
 @pytest.mark.django_db
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 def test_platform_admin_can_switch_to_any_company_and_create_user(owner_and_organization):
     platform_admin = User.objects.create_superuser(
         email="platform@example.com", password="a-strong-password"
@@ -222,6 +223,39 @@ def test_platform_admin_can_switch_to_any_company_and_create_user(owner_and_orga
     assert user.must_change_password is True
     assert user.email_verified_at is not None
     assert created.data["role"] == OrganizationMembership.Role.EDITOR
+    assert mail.outbox[0].to == ["new@example.com"]
+    assert "long-safe-temp-password" in mail.outbox[0].body
+    assert "/login" in mail.outbox[0].body
+
+    generated = client.post(
+        "/api/v1/organizations/active/members/",
+        {"email": "generated@example.com", "role": "observer"},
+        format="json",
+    )
+    assert generated.status_code == 201
+    generated_user = User.objects.get(email="generated@example.com")
+    temporary = re.search(r"Hasło tymczasowe: (\S+)", mail.outbox[1].body).group(1)
+    assert generated_user.check_password(temporary)
+    assert generated_user.must_change_password
+
+
+@pytest.mark.django_db
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+def test_failed_provisioning_email_rolls_back(owner_and_organization, monkeypatch):
+    _owner, organization, _membership = owner_and_organization
+    admin = User.objects.create_superuser(
+        email="platform@example.com", password="a-strong-password"
+    )
+
+    def fail_send(*args, **kwargs):
+        raise OSError("SMTP unavailable")
+
+    monkeypatch.setattr("organizations.application.user_provisioning.send_mail", fail_send)
+    with pytest.raises(ValidationError, match="Nie udało się wysłać"):
+        create_company_user(
+            organization=organization, actor=admin, email="failed@example.com", role="editor"
+        )
+    assert not User.objects.filter(email="failed@example.com").exists()
 
 
 @pytest.mark.django_db
