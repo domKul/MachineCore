@@ -52,9 +52,9 @@ For a clean installation, apply migrations and explicitly run `python manage.py 
    publiczny adres aplikacji w `FRONTEND_BASE_URL`.
 
 Zaproszenia, weryfikacja adresu i reset hasła korzystają z konfiguracji poczty.
-Bez SMTP domyślny backend wypisuje wiadomości do konsoli. Bezpośrednie
-tworzenie konta z hasłem tymczasowym obecnie nie wysyła wiadomości. Automatyczna
-wysyłka przy tworzeniu konta wymaga osobnego podłączenia tego procesu do poczty.
+Bez SMTP domyślny backend wypisuje wiadomości do konsoli. Tworzenie konta
+z hasłem tymczasowym wymaga skonfigurowanej poczty i blokuje backend konsolowy.
+Przy błędzie wysyłki konto nie zostaje utworzone. Szczegóły opisuje ADR 0018.
 
 ## Release runbook
 

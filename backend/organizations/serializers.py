@@ -129,7 +129,9 @@ class OrganizationInvitationCreateSerializer(serializers.Serializer):
 
 class CompanyUserCreateSerializer(serializers.Serializer):
     email = serializers.EmailField()
-    password = serializers.CharField(min_length=10, trim_whitespace=False, write_only=True)
+    password = serializers.CharField(
+        min_length=10, trim_whitespace=False, write_only=True, required=False
+    )
     role = serializers.ChoiceField(
         choices=[
             OrganizationMembership.Role.OWNER,

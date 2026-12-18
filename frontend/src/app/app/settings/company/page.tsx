@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
-import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { apiErrorMessage, apiRequest, RequestError } from "@/lib/api";
 import type { AppUser } from "../../../app-nav";
 
 type Organization = {
@@ -59,7 +59,6 @@ export default function CompanySettingsPage() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("editor");
   const [newUserEmail, setNewUserEmail] = useState("");
-  const [newUserPassword, setNewUserPassword] = useState("");
   const [newUserRole, setNewUserRole] = useState("editor");
   const [memberRoles, setMemberRoles] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -166,14 +165,14 @@ export default function CompanySettingsPage() {
     try {
       await apiRequest("/api/v1/organizations/active/members/", {
         method: "POST",
-        body: JSON.stringify({ email: newUserEmail, password: newUserPassword, role: newUserRole }),
+        body: JSON.stringify({ email: newUserEmail, role: newUserRole }),
       });
       setNewUserEmail("");
-      setNewUserPassword("");
-      setNotice("Konto zostało utworzone. Przekaż hasło początkowe poza aplikacją; przy pierwszym wejściu użytkownik musi je zmienić.");
+      setNotice("Konto zostało utworzone. Wysłano link i hasło tymczasowe na adres użytkownika.");
       await load();
     } catch (requestError) {
-      setError(apiErrorMessage(requestError));
+      const details = requestError instanceof RequestError ? requestError.fields.non_field_errors : null;
+      setError(Array.isArray(details) ? details.map(String).join(" ") : apiErrorMessage(requestError));
     } finally {
       setPending(false);
     }
@@ -343,14 +342,12 @@ export default function CompanySettingsPage() {
                   <div className="section-heading">
                     <div>
                       <h2 id="create-user-title">Utwórz konto użytkownika</h2>
-                      <p>Konto otrzyma dostęp do tej firmy. Przy pierwszym logowaniu użytkownik ustawi własne hasło.</p>
+                      <p>Użytkownik otrzyma e-mail z linkiem i hasłem tymczasowym. Przy pierwszym logowaniu ustawi własne hasło.</p>
                     </div>
                   </div>
                   <form className="settings-form" onSubmit={createUser}>
                     <label htmlFor="new-user-email">Adres e-mail</label>
                     <input id="new-user-email" autoComplete="email" onChange={(event) => setNewUserEmail(event.target.value)} required type="email" value={newUserEmail} />
-                    <label htmlFor="new-user-password">Hasło początkowe</label>
-                    <input id="new-user-password" autoComplete="new-password" minLength={10} onChange={(event) => setNewUserPassword(event.target.value)} required type="password" value={newUserPassword} />
                     <label htmlFor="new-user-role">Rola w firmie</label>
                     <select id="new-user-role" onChange={(event) => setNewUserRole(event.target.value)} value={newUserRole}>
                       {roleChoices(canManageOwner).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
