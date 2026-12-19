@@ -23,6 +23,8 @@ Status: Stage 0 interaction baseline approved on 2026-12-09. Desktop browser is 
 
 The left navigation stays fixed on desktop. The active company is shown as a logo or initial and company name; its picker opens a compact list of available companies. The project list remains visible while the picker opens and updates immediately after switching companies, without a page reload. Selecting a project opens its map and expands its folder links. Every folder with children has its own chevron to collapse or expand just that branch without changing the open view; clicking the folder name opens its content. Refresh the affected project's folder tree immediately after folder creation, rename, archive or restore so the sidebar stays in sync without a page reload. The settings and account area stays pinned to the bottom of the sidebar while the project tree scrolls independently. Do not show tasks, files or components in the navigation tree. On narrow screens the sidebar collapses into an accessible drawer. Settings and account menus open upward when placed at the bottom. Platform administrators can create companies with a private logo and archive or restore them; archived company data remains retained.
 
+The company creation form is collapsed by default and opens from the “Utwórz firmę” button. It closes after successful creation and retains entered values when manually collapsed.
+
 ## Project map
 
 Use `@xyflow/react` as a mind-map canvas, not a Gantt chart or task dependency graph. Center a project node, connect it to each root folder, connect child folders to their parent node, and do not permit arbitrary user-created edges.
