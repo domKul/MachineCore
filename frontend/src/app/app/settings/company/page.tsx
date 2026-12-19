@@ -197,15 +197,20 @@ export default function CompanySettingsPage() {
     }
   }
 
-  async function invitationAction(invitation: Invitation, action: "resend" | "revoke") {
+  async function invitationAction(invitation: Invitation, action: "resend" | "revoke" | "delete") {
+    if (action === "delete" && !window.confirm(
+      `Usunąć wpis zaproszenia dla ${invitation.email}? Nieprzyjęty link zostanie unieważniony. Dostęp przyjętego użytkownika pozostanie bez zmian.`,
+    )) return;
     setError("");
     setNotice("");
     setPending(true);
     try {
-      await apiRequest(`/api/v1/organizations/active/invitations/${invitation.id}/${action}/`, {
-        method: "POST",
+      const base = `/api/v1/organizations/active/invitations/${invitation.id}/`;
+      await apiRequest(action === "delete" ? base : `${base}${action}/`, {
+        method: action === "delete" ? "DELETE" : "POST",
       });
-      setNotice(action === "resend" ? "Ponownie wysłano zaproszenie." : "Unieważniono zaproszenie.");
+      setNotice(action === "resend" ? "Ponownie wysłano zaproszenie."
+        : action === "delete" ? "Usunięto wpis zaproszenia." : "Unieważniono zaproszenie.");
       await load();
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
@@ -376,20 +381,24 @@ export default function CompanySettingsPage() {
                     </div>
                     <button className="button button-primary" disabled={pending} type="submit">Wyślij zaproszenie</button>
                   </form>
+                  <details className="invitation-history" key={organization.id}>
+                    <summary><span>Historia wysłanych zaproszeń</span><span className="invitation-count">{invitations.length}</span></summary>
                   {invitations.length ? (
                     <div className="table-scroll">
                       <table>
-                        <thead><tr><th>E-mail</th><th>Rola</th><th>Status</th><th>Wygasa</th><th>Akcje</th></tr></thead>
+                        <thead><tr><th>E-mail</th><th>Rola</th><th>Status</th><th>Wysłano</th><th>Wygasa</th><th>Akcje</th></tr></thead>
                         <tbody>
                           {invitations.map((invitation) => (
                             <tr key={invitation.id}>
                               <td>{invitation.email}</td>
                               <td>{roleName(invitation.role)}</td>
                               <td>{invitationStatus(invitation.status)}</td>
+                              <td>{new Date(invitation.created_at).toLocaleDateString("pl-PL")}</td>
                               <td>{new Date(invitation.expires_at).toLocaleDateString("pl-PL")}</td>
                               <td className="action-cell">
                                 {invitation.status === "pending" && <button className="button button-small button-secondary" disabled={pending} onClick={() => void invitationAction(invitation, "resend")} type="button">Wyślij ponownie</button>}
                                 {!['accepted', 'revoked'].includes(invitation.status) && <button className="button button-small button-quiet" disabled={pending} onClick={() => void invitationAction(invitation, "revoke")} type="button">Unieważnij</button>}
+                                <button className="button button-small button-danger-quiet" disabled={pending} onClick={() => void invitationAction(invitation, "delete")} type="button">Usuń wpis</button>
                               </td>
                             </tr>
                           ))}
@@ -397,6 +406,7 @@ export default function CompanySettingsPage() {
                       </table>
                     </div>
                   ) : <p className="empty-inline">Nie ma jeszcze zaproszeń.</p>}
+                  </details>
                 </section>
               </>
             )}

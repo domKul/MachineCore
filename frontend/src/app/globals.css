@@ -103,6 +103,14 @@ td select { min-width: 170px; min-height: 36px; padding: 7px 9px; font-size: 12p
 .action-cell { display: flex; flex-wrap: wrap; gap: 6px; }
 .invite-form { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(180px, .7fr) auto; align-items: end; gap: 12px; margin-bottom: 20px; }
 .invite-form > div { display: flex; flex-direction: column; gap: 8px; }
+.invitation-history { border: 1px solid #35465b; border-radius: 10px; background: #192330; overflow: hidden; }
+.invitation-history > summary { display: flex; align-items: center; gap: 10px; padding: 13px 15px; color: #dce8f8; cursor: pointer; font-weight: 650; list-style: none; }
+.invitation-history > summary::-webkit-details-marker { display: none; }
+.invitation-history > summary::before { content: "›"; font-size: 21px; line-height: 1; transition: transform .18s ease; }
+.invitation-history[open] > summary::before { transform: rotate(90deg); }
+.invitation-history[open] > summary { border-bottom: 1px solid #35465b; }
+.invitation-count { margin-left: auto; border-radius: 20px; padding: 3px 9px; background: #28384b; color: #b7ccef; font-size: 12px; }
+.invitation-history > .empty-inline { margin: 14px; }
 .inline-form { display: flex; gap: 10px; margin-top: 15px; }
 .inline-form input { max-width: 380px; }
 .platform-panel { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
@@ -695,7 +703,7 @@ td { color: #d9e0ea; }
 .sidebar-error { margin: 8px 3px 0; color: #ffabab; font-size: 10px; line-height: 1.4; }
 .content-wrap { width: min(1320px, calc(100% - 64px)); padding-top: 42px; }
 .narrow-content { width: min(720px, calc(100% - 64px)); }
-.mobile-sidebar-toggle, .sidebar-backdrop { display: none; }
+.mobile-sidebar-toggle, .mobile-sidebar-close, .sidebar-backdrop { display: none; }
 .project-list-actions { display: flex; align-items: center; gap: 16px; }
 
 /* Shared modal and form treatment */
@@ -862,6 +870,8 @@ td { color: #d9e0ea; }
   .app-sidebar.is-mobile-open { transform: translateX(0); }
   .mobile-sidebar-toggle { position: fixed; z-index: 30; top: 12px; left: 12px; width: 42px; height: 42px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 1px solid #344255; border-radius: 10px; background: #151d27; box-shadow: 0 5px 16px rgb(0 0 0 / 22%); cursor: pointer; }
   .mobile-sidebar-toggle span { width: 18px; height: 2px; border-radius: 2px; background: #dbe3ec; }
+  .mobile-sidebar-close { position: absolute; top: 20px; right: 12px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid #344255; border-radius: 8px; background: #151d27; color: #dbe3ec; font-size: 23px; cursor: pointer; }
+  .app-sidebar .sidebar-brand { padding-right: 32px; }
   .sidebar-backdrop { position: fixed; inset: 0; z-index: 19; display: block; border: 0; background: rgb(0 0 0 / 58%); backdrop-filter: blur(3px); }
   .content-wrap, .narrow-content { width: min(100% - 36px, 1320px); padding-top: 76px; }
   .landing-header, .landing-footer { width: calc(100% - 36px); }
