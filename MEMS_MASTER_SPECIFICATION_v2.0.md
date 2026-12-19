@@ -7,27 +7,27 @@
 
 ## 1. Cel i granice produktu
 
-MEMS to centralna przestrzeń robocza do organizowania projektów inżynierskich. Użytkownik gromadzi zadania, części, dokumenty, zdjęcia, notatki i linki w jednym miejscu oraz obserwuje postęp projektu na interaktywnej mapie. System nie jest ERP, magazynem, edytorem CAD ani narzędziem do programowania PLC.
+MachineCore to centralna przestrzeń robocza do organizowania projektów inżynierskich. Użytkownik gromadzi zadania, części, dokumenty, zdjęcia, notatki i linki w jednym miejscu oraz obserwuje postęp projektu na interaktywnej mapie. System obejmuje również prostą ewidencję stanów magazynowych. Nie pełni funkcji ERP, edytora CAD ani narzędzia do programowania PLC.
 
-Obowiązująca hierarchia biznesowa: **Firma → Projekty → Foldery → Zawartość folderów**. Nie narzucać hierarchii maszyn, zespołów ani podzespołów. Foldery są uniwersalne i mają nazwy oraz opisy nadawane przez użytkownika. Nie tworzyć odrębnych modułów mechaniki, elektryki, pneumatyki, automatyki, zakupów, BOM, rewizji inżynierskich ani raportowania w MVP. Materiały tych dziedzin przechowywać w zwykłych folderach.
+Obowiązująca hierarchia biznesowa: **Firma → Projekty → Foldery → Zawartość folderów**. Nie narzucać hierarchii maszyn, zespołów ani podzespołów. Foldery są uniwersalne i mają nazwy oraz opisy nadawane przez użytkownika. Nie tworzyć odrębnych modułów mechaniki, elektryki, pneumatyki, automatyki, zakupów, BOM, rewizji inżynierskich ani rozbudowanego raportowania w MVP. Materiały tych dziedzin przechowywać w zwykłych folderach.
 
 ## 2. Interfejs i nawigacja
 
-Profesjonalny, minimalistyczny interfejs aplikacji desktopowej w przeglądarce. Priorytet: komputer, następnie tablet i telefon. Jasny i ciemny motyw; preferencja zapisana w bazie. Spójne komponenty, dostępność klawiaturowa, czytelne stany ładowania, błędów i pustych widoków.
+Interfejs MachineCore ma stronę główną z animowaną ilustracją mapy i przyciskiem logowania. Po zalogowaniu użytkownik widzi przestrzeń roboczą z boczną nawigacją i mapą projektu. Na telefonie dostępny jest także uproszczony tryb Magazyn. Jasny i ciemny motyw; preferencja zapisana w bazie. Spójne komponenty, dostępność klawiaturowa, czytelne stany ładowania, błędów i pustych widoków.
 
 ### 2.1. Stały lewy pasek
 
-- Logo MEMS i przełącznik aktywnej firmy u góry.
+- Marka MachineCore i przełącznik aktywnej firmy z logo u góry.
 - Lista projektów aktywnej firmy, przycisk dodania projektu.
 - Kliknięcie nazwy projektu otwiera jego mapę w głównym obszarze oraz rozwija listę jego folderów. Strzałka umożliwia niezależne zwinięcie listy.
 - Kliknięcie folderu otwiera jego zawartość w głównym obszarze. Nie wyświetlać zadań, dokumentów ani części w drzewie nawigacji.
-- Wspólny katalog komponentów firmy dostępny jako oddzielna pozycja nawigacji.
+- Katalog komponentów i magazyn firmy są dostępne z przestrzeni roboczej. Wybór firmy i utworzenie projektu aktualizują listę bez przeładowania strony. Archiwum jest dostępne w osobnej sekcji.
 - Na dole stale widoczne menu Ustawienia i Moje konto, otwierające podmenu ku górze. Ustawienia: firma, użytkownicy, zaproszenia i preferencje (według uprawnień). Konto: profil, hasło, wylogowanie.
 - Na małych ekranach pasek może być zwijany. Główny obszar ma breadcrumb i własne przewijanie.
 
 ### 2.2. Widok firmy
 
-Lista projektów z nazwą, opisem i postępem; możliwość otwarcia, utworzenia, edycji i archiwizacji projektu zgodnie z uprawnieniami. Bez rozbudowanych dashboardów analitycznych.
+Lista projektów z nazwą, opisem i postępem. Uprawnieni użytkownicy mogą tworzyć i edytować projekty, archiwizować je, przywracać lub trwale usuwać. Zarządzanie firmami obejmuje logo, archiwum i trwałe usuwanie z potwierdzeniem.
 
 ## 3. Projekty i foldery
 
@@ -51,7 +51,7 @@ Przykład zakłada po pięć zadań w każdym folderze. Nazwy są przykładowe, 
 
 - Węzeł projektu: nazwa, całkowity postęp, liczba ukończonych i wszystkich zadań.
 - Węzeł folderu: nazwa, skrócony opis, procent, pasek postępu, licznik zadań i kolor folderu wybierany z palety. Postęp i stan pokazuje również tekstowo, niezależnie od koloru folderu.
-- Kliknięcie węzła folderu otwiera folder. Powrót do mapy przez nazwę projektu lub breadcrumb.
+- Kliknięcie węzła folderu rozwija listę zadań na mapie. Z otwartego węzła można przejść do pełnego widoku folderu. Powrót do mapy prowadzi przez nazwę projektu lub breadcrumb.
 - Przesuwanie węzłów, zoom, pan, dopasowanie widoku do ekranu. Pozycje zapisywane w PostgreSQL. Układ wspólny dla projektu; zmiany tylko dla uprawnionych edytorów.
 - Nowy folder automatycznie otrzymuje węzeł i połączenie z folderem nadrzędnym lub projektem; początkowe rozmieszczenie bez nakładania. Archiwizacja folderu obejmuje jego poddrzewo i usuwa je z aktywnego widoku.
 - Mapa nie reprezentuje zależności wykonawczych między zadaniami. Nie tworzyć edytora dowolnych połączeń w MVP.
@@ -72,29 +72,13 @@ Każda firma posiada prywatny, wielokrotnie używany katalog. Komponent zawiera 
 
 W zakładce Komponenty folderu można wybrać część z katalogu lub utworzyć nową. Pozycja folderu wskazuje komponent, zawiera ilość, jednostkę, cenę przyjętą dla projektu i opcjonalny link właściwy dla tej pozycji. Tabela: nazwa, numer katalogowy, ilość, cena jednostkowa, wartość, link. Wartość = ilość × cena. Używać Decimal, nie float. Nie sumować różnych walut ani cen netto i brutto bez jawnego rozróżnienia; pokazać oddzielne sumy oraz brakujące ceny.
 
-Cena katalogowa służy jako domyślna przy dodawaniu części. Zmiana ceny katalogowej nie nadpisuje istniejących pozycji projektowych. Aktualizacja ceny w folderze dotyczy tylko tego folderu; ewentualna aktualizacja katalogu wymaga odrębnej jawnej decyzji. Zachować historię zmian cen (stara i nowa wartość, waluta, typ ceny, źródło, czas, użytkownik). Nie budować systemu ofert, zamówień ani magazynu.
+Cena katalogowa służy jako domyślna przy dodawaniu części. Zmiana ceny katalogowej nie nadpisuje istniejących pozycji projektowych. Aktualizacja ceny w folderze dotyczy tylko tego folderu; ewentualna aktualizacja katalogu wymaga odrębnej jawnej decyzji. Zachować historię zmian cen (stara i nowa wartość, waluta, typ ceny, źródło, czas, użytkownik). Nie budować systemu ofert ani zamówień. Ewidencję magazynową opisuje rozdział 7.
 
-## 7. Agent AI — aktualizacja cen na żądanie
+## 7. Magazyn i etykiety QR
 
-Jedyna funkcja AI wymagana w tej wersji: przycisk **Zaktualizuj ceny AI** w zakładce Komponenty folderu. Nie pobierać cen przy dodawaniu linku, w tle bez żądania ani według harmonogramu. Nie wyszukiwać samodzielnie innych sklepów.
+Każda firma ma własny stan części w sztukach. Część otrzymuje stały, unikalny dziesięciocyfrowy numer magazynowy. Etykietę QR można pobrać dla jednej części lub wygenerować zbiorczo jako PDF. Skanowanie na urządzeniu mobilnym otwiera szczegóły części z opcją dodania lub odjęcia sztuk, zgodnie z uprawnieniami.
 
-### 7.1. Przepływ
-
-1. Uprawniony użytkownik uruchamia aktualizację w aktualnym folderze.
-2. Backend tworzy trwały rekord zadania aktualizacji i listę pozycji z linkami. Brak linku oznacza pominięcie. Użyć linku pozycji lub linku katalogowego.
-3. Worker odwiedza wskazane publiczne strony produktowe i przekazuje niezbędną treść do modelu AI. Preferowana integracja OpenAI API przez adapter backendu; dostęp do stron wymaga rzeczywistego mechanizmu pobierania lub przeglądarki, nie samego modelu tekstowego.
-4. Agent zwraca ustrukturyzowany wynik: identyfikacja produktu, cena, waluta, netto/brutto/nieznana, URL źródła, czas odczytu, status i uzasadnienie niepewności. Nie zgadywać ceny. Sprawdzać zgodność numeru katalogowego, wariantu i jednostki sprzedaży. Nie traktować kosztu dostawy ani ceny innego wariantu jako ceny części.
-5. Interfejs pokazuje postęp, wynik dla każdej pozycji, starą i proponowaną cenę, różnicę oraz błędy. Użytkownik zatwierdza wybrane poprawne wyniki lub odrzuca je.
-6. Backend ponownie sprawdza uprawnienia, zakres folderu i wersję ceny. W transakcji zapisuje zatwierdzone ceny i historię, po czym przelicza sumy. W razie konfliktu wymaga ponownego przeglądu.
-
-### 7.2. Ograniczenia i bezpieczeństwo
-
-- Niedostępna strona, blokada, wymagane logowanie, niezgodność produktu, brak ceny lub niejednoznaczność: pozostawić poprzednią wartość i pokazać powód. Nie omijać CAPTCHA ani kontroli dostępu.
-- Dozwolone wyłącznie publiczne adresy HTTP/HTTPS; ochrona SSRF obejmuje DNS, przekierowania, IPv4/IPv6, adresy prywatne, loopback, link-local i metadane chmurowe. Kontrolować również żądania zasobów przeglądarki i ruch wychodzący workera.
-- Treść stron jest niezaufana; nie wykonywać poleceń ze stron (prompt injection). Agent nie ma dostępu do sekretów, bazy, dokumentów użytkowników ani operacji zakupowych. Model proponuje dane, backend je waliduje i zapisuje po zatwierdzeniu.
-- Limity czasu, rozmiaru odpowiedzi, równoległości, liczby linków i kosztu API; ponowienia ograniczone. Zapobiegać podwójnemu uruchomieniu i podwójnemu zapisowi. Obsłużyć częściowy sukces i restart workera.
-- Klucz API wyłącznie po stronie serwera. Nie wysyłać zbędnych danych firmowych do dostawcy AI. Koszty API są odrębne od hostingu. Bez klucza API reszta aplikacji działa normalnie, a funkcja AI informuje o braku konfiguracji.
-- Redis i Celery Worker można wprowadzić w etapie AI dla ręcznie uruchamianych zadań asynchronicznych. Redis nie jest źródłem prawdy. Nie używać Celery Beat ani harmonogramu cen. Playwright do odczytu stron tylko jeśli konieczny, w odizolowanym workerze.
+Katalog pokazuje zwijane wiersze z nazwami części. Raport inwentaryzacji PDF zawiera nazwę, numer i stan każdej części. Administrator firmy może pobrać również historię ruchów magazynowych. Przy dodawaniu komponentu do folderu można pobrać sztuki ze stanu lub wybrać opcję „Inny”. Zmiana ilości pozycji pobranej ze stanu koryguje magazyn. Szczegóły opisują ADR 0015–0017.
 
 ## 8. Pliki, notatki i dokumentacja
 
@@ -110,9 +94,9 @@ Zachować model multi-tenant z v1.2: jedna baza PostgreSQL i wspólny schemat z 
 
 Publiczna rejestracja wyłączona. Własny model Django User przed pierwszą migracją, logowanie email/hasło, wylogowanie, reset i zmiana hasła, potwierdzenie email, zaproszenia, aktywacja/dezaktywacja. Zaproszenia jednorazowe, losowe, z terminem ważności i hashem tokenu w bazie, powiązane z emailem, firmą i rolą; możliwość unieważnienia. SMTP konfigurowane przez środowisko.
 
-Proponowane uproszczone role: właściciel firmy, administrator firmy, kierownik projektu, edytor, obserwator. Administrator platformy oddzielony od administratora firmy. Członkostwo projektu może ograniczać dostęp. Właściciel/administrator zarządza firmą i członkami, kierownik zarządza przypisanymi projektami, edytor zmienia dozwoloną zawartość, obserwator tylko odczytuje. Szczegółowa macierz uprawnień do zatwierdzenia w etapie 0.
+Role firmy zgodnie z ADR 0014 to administrator firmy, edytor projektu i obserwator. Administrator zarządza firmą, użytkownikami i projektami. Edytor modyfikuje zawartość przypisanych aktywnych projektów. Obserwator ma dostęp do odczytu. Administrator platformy ma oddzielne uprawnienia.
 
-Sesje Django, cookies HttpOnly/Secure/SameSite, CSRF, Argon2, HTTPS, ograniczenie prób logowania, unieważnianie sesji, neutralne błędy. Nie przechowywać tokenów w localStorage. Backend weryfikuje tenant i uprawnienia przy każdym odczycie, zapisie, pobraniu oraz zadaniu AI. Testować dostęp przez obce identyfikatory i niespójne relacje. RLS rozważyć jako dodatkową ochronę, nie zastępstwo autoryzacji.
+Sesje Django, cookies HttpOnly/Secure/SameSite, CSRF, Argon2, HTTPS, ograniczenie prób logowania, unieważnianie sesji, neutralne błędy. Nie przechowywać tokenów w localStorage. Backend weryfikuje tenant i uprawnienia przy każdym odczycie, zapisie, pobraniu. Testować dostęp przez obce identyfikatory i niespójne relacje. RLS rozważyć jako dodatkową ochronę, nie zastępstwo autoryzacji.
 
 ## 10. Model danych i trwałość
 
@@ -125,28 +109,27 @@ Proponowane encje (ostateczny ERD w etapie 0):
 | Folder, MapNodePosition | Foldery, kolejność i układ mapy |
 | Task, ChecklistItem | Zadania i checklisty |
 | Component, FolderComponent | Katalog firmy i pozycje kosztowe folderu |
-| PriceHistory | Historia zmian cen |
-| PriceUpdateJob, PriceUpdateResult | Ręczne aktualizacje AI i propozycje |
+| PriceHistory, StockMovement | Historia cen i ruchów magazynowych |
 | FileAsset, FileAttachment | Metadane plików i powiązania |
 | Note, Link | Notatki i odnośniki |
 | UserPreference, AuditLog | Preferencje i historia istotnych operacji |
 
-Klucze obce, ograniczenia tenant-aware, indeksy, transakcje, migracje, daty i autorzy zmian. Utrzymywać spójność firmy między wszystkimi relacjami. PostgreSQL przechowuje wszystkie dane biznesowe, pozycje mapy, statusy, preferencje i wyniki AI. Nie używać pamięci przeglądarki jako trwałego magazynu. Pliki binarne na wolumenie, nie w Git. Archiwizacja projektów i folderów; zasady retencji i trwałego usuwania do ustalenia przed produkcją.
+Klucze obce, ograniczenia tenant-aware, indeksy, transakcje, migracje, daty i autorzy zmian. Utrzymywać spójność firmy między wszystkimi relacjami. PostgreSQL przechowuje wszystkie dane biznesowe, pozycje mapy, statusy i preferencje. Nie używać pamięci przeglądarki jako trwałego magazynu. Pliki binarne na wolumenie, nie w Git. Archiwizacja projektów i folderów; zasady retencji i trwałego usuwania do ustalenia przed produkcją.
 
 ## 11. Stos technologiczny i architektura
 
 - Frontend: Next.js, React, TypeScript strict, Tailwind CSS, shadcn/ui, React Flow. Feature-based, wspólne komponenty, klient API zgodny z OpenAPI.
 - Backend: Python, Django, Django REST Framework, ORM, migrations, REST/OpenAPI, Gunicorn.
-- PostgreSQL; Redis/Celery dopiero przy funkcji AI, jeśli potrzebne. Brak cyklicznego importu.
-- Modular Monolith, pragmatyczne DDD i Clean Architecture. Moduły: accounts/organizations, projects/folders/tasks/map, catalog/costs, files/notes, price_ai. Nie tworzyć mikroserwisów ani zbędnych abstrakcji. Prosty CRUD pozostaje prosty; złożone reguły w usługach/domain/application, nie w widokach i serializerach. Integracje za adapterami, istotne decyzje jako ADR.
+- PostgreSQL przechowuje dane i historię zmian.
+- Modular Monolith, pragmatyczne DDD i Clean Architecture. Moduły: accounts/organizations, projects/folders/tasks/map, catalog/costs, files/notes. Nie tworzyć mikroserwisów ani zbędnych abstrakcji. Prosty CRUD pozostaje prosty; złożone reguły w usługach/domain/application, nie w widokach i serializerach. Integracje za adapterami, istotne decyzje jako ADR.
 - KISS, YAGNI, SOLID, jawne granice modułów, brak cyklicznych zależności. Wersje zależności przypięte i kompatybilne.
 - Polski interfejs, Europe/Warsaw, PLN domyślnie, czas w bazie w UTC, lokalizacja prezentacji pl-PL.
 
 ## 12. Hosting i wdrożenie VPS
 
-Rozwój lokalny na macOS, środowisko Docker Compose zbliżone do produkcji. Docelowo Linux VPS (Hostinger lub inny dostawca). Nie wymagać Base44, Firebase ani Supabase. Usługi: Caddy (HTTPS/reverse proxy), Next.js, Django/Gunicorn, PostgreSQL, opcjonalnie Redis i Celery Worker w etapie AI. Zewnętrzny dostawca AI i SMTP są konfigurowalnymi integracjami, nie miejscem przechowywania głównych danych.
+Rozwój lokalny na macOS, środowisko Docker Compose zbliżone do produkcji. Docelowo Linux VPS (Hostinger lub inny dostawca). Nie wymagać Base44, Firebase ani Supabase. Usługi: Caddy (HTTPS/reverse proxy), Next.js, Django/Gunicorn, PostgreSQL. Aplikacja działa na VPS pod adresem https://machincore.tech. Poczta SMTP Hostinger obsługuje wiadomości z kont i odzyskiwanie haseł; konfiguracja i hasła pozostają poza Git.
 
-Osobne konfiguracje dev/prod, Dockerfile, trwałe wolumeny bazy i plików, prywatna sieć, health checks, limity zasobów, logi bez sekretów, sekrety poza Git. Publicznie tylko wymagane porty HTTPS/HTTP oraz zabezpieczony dostęp administracyjny. Nie wystawiać PostgreSQL ani Redis do internetu. Kontrolowane migracje po backupie, nie automatycznie przy starcie każdego kontenera. Monitorować dostępność, dysk, błędy i koszty AI. Domena i rozmiar VPS do ustalenia po testach obciążenia.
+Osobne konfiguracje dev/prod, Dockerfile, trwałe wolumeny bazy i plików, prywatna sieć, health checks, limity zasobów, logi bez sekretów, sekrety poza Git. Publicznie tylko wymagane porty HTTPS/HTTP oraz zabezpieczony dostęp administracyjny. Nie wystawiać PostgreSQL do internetu. Kontrolowane migracje po backupie, nie automatycznie przy starcie każdego kontenera. Monitorować dostępność, dysk i błędy. Rozmiar VPS weryfikować testami obciążenia.
 
 ## 13. Backup i odtwarzanie
 
@@ -156,7 +139,7 @@ Codzienny skoordynowany backup PostgreSQL i plików, szyfrowane kopie poza głó
 
 Pytest/pytest-django, integracja z PostgreSQL, testy API i autoryzacji; Vitest, React Testing Library, Playwright E2E. Ruff, mypy/Pyright, kontrole zależności i bezpieczeństwa (Bandit, pip-audit, frontend audit), kontrola granic modułów. Zachować cele v1.2: backend minimum 80%, złożona logika Domain/Application minimum 90%. Pokrycie nie zastępuje testów zachowania.
 
-Krytyczne scenariusze: izolacja firm, zaproszenia i role, trwałość mapy po restarcie, tworzenie folderów, poprawne liczenie postępu (także puste foldery i archiwizacja), ceny Decimal i waluty, prywatność plików, aktualizacja AI tylko w wybranym folderze, brak linku, błędny produkt, SSRF, prompt injection, odrzucenie i zatwierdzenie ceny, konflikt równoległych zmian, restart workera, backup/restore. Testy AI używają kontrolowanych atrap, nie płatnych wywołań w standardowym CI.
+Krytyczne scenariusze: izolacja firm, zaproszenia i role, trwałość mapy po restarcie, tworzenie folderów, poprawne liczenie postępu (także puste foldery i archiwizacja), ceny Decimal i waluty, prywatność plików, ruchy magazynowe, skanowanie QR, izolacja raportów, równoległe zmiany stanu, wysyłka poczty i backup/restore.
 
 GitHub Actions: lint, typy, testy, bezpieczeństwo, build Docker na PR. Nie scalać zmian z nieudanymi wymaganymi kontrolami. Produkcja wyłącznie z zatwierdzonej wersji; udokumentowany rollback. Każda poprawka błędu z testem regresji.
 
@@ -185,7 +168,6 @@ mems/
     DEPLOYMENT.md
     API_CONVENTIONS.md
     BACKUP_RECOVERY.md
-    PRICE_AI.md
     UX.md
     ADR/
 ```
@@ -194,14 +176,13 @@ Nie śledzić danych użytkowników, wolumenów, sekretów ani rzeczywistych dok
 
 ## 16. Etapy realizacji i kryteria akceptacji
 
-0. Architektura i UX: diagram C4, ERD, model uprawnień, makiety paska i mapy, ADR, plan testów, bezpieczeństwa, plików i AI. Zatwierdzenie przed kodowaniem.
+0. Architektura i UX: diagram C4, ERD, model uprawnień, makiety paska i mapy, ADR, plan testów, bezpieczeństwa i plików. Zatwierdzenie przed kodowaniem.
 1. Fundament: repozytorium, Docker, frontend, backend, PostgreSQL, CI; lokalny start udokumentowaną komendą.
 2. Konta i firmy: logowanie, zaproszenia, przełączanie firmy, role, izolacja potwierdzona testami.
 3. Projekty, foldery, zadania i mapa: pełny przepływ tworzenia projektu z folderami, nawigacja, obliczanie postępu, zapamiętanie układu po ponownym zalogowaniu.
 4. Pliki, notatki i linki: upload, autoryzowany download, podgląd obsługiwanych formatów, trwałość danych.
-5. Katalog i koszty: ponowne użycie części w różnych projektach, ręczne ceny, poprawne sumy i historia.
-6. Agent AI: ręczne uruchomienie dla folderu, podgląd propozycji, zatwierdzenie, obsługa błędów i testy bezpieczeństwa. Bez automatycznych harmonogramów.
-7. Produkcja: testy E2E, audyt, backup/restore, VPS, domena, HTTPS, monitoring i instrukcja administratora.
+5. Katalog, koszty i magazyn: ponowne użycie części w projektach, ręczne ceny, sumy, historia, stany sztuk i etykiety QR.
+6. Produkcja: testy E2E, audyt, backup/restore, VPS, domena, HTTPS, monitoring i instrukcja administratora.
 
 ## 17. Zasady pracy Codex
 
@@ -209,8 +190,8 @@ Nie generować całej aplikacji jednorazowo. Pracować małymi etapami, analizow
 
 ## 18. Pierwsze zadanie dla Codex
 
-Przeczytaj tę specyfikację jako nadrzędne wymagania, zastępujące v1.2. Przygotuj wyłącznie etap 0: C4, ERD, granice modułów, model danych i uprawnień, projekt UI z mapą React Flow, przepływy tworzenia projektu i folderów, plan przechowywania plików, architekturę ręcznej aktualizacji cen AI z analizą SSRF i prompt injection, strategię testów, strukturę repozytorium, AGENTS.md i dokumentację z rozdziału 15, plan wdrożenia i backupu. Przedstaw ryzyka, alternatywy i decyzje wymagające zatwierdzenia. Nie rozpoczynaj implementacji biznesowej ani wdrożenia produkcyjnego przed akceptacją architektury.
+Przeczytaj tę specyfikację jako nadrzędne wymagania, zastępujące v1.2. Przygotuj wyłącznie etap 0: C4, ERD, granice modułów, model danych i uprawnień, projekt UI z mapą React Flow, przepływy tworzenia projektu i folderów, plan przechowywania plików, strategię testów, strukturę repozytorium, AGENTS.md i dokumentację z rozdziału 15, plan wdrożenia i backupu. Przedstaw ryzyka, alternatywy i decyzje wymagające zatwierdzenia. Nie rozpoczynaj implementacji biznesowej ani wdrożenia produkcyjnego przed akceptacją architektury.
 
 ## 19. Decyzje robocze do weryfikacji
 
-W ramach uproszczenia przyjęto jeden poziom folderów, wspólny układ mapy dla projektu, uproszczone role, równe wagi zadań, oddzielne ceny projektowe i katalogowe oraz zatwierdzanie propozycji AI przed zapisem. Szczegółowe limity plików i AI, retencja, macierz uprawnień, konfiguracja SMTP, model AI i rozmiar VPS pozostają do ustalenia. Nie gwarantować skutecznego odczytu ceny z każdej strony. Nie przywracać usuniętych modułów bez zgody użytkownika.
+Foldery mogą być zagnieżdżane. Obowiązuje wspólny układ mapy, trzy role firmy, równe wagi zadań oraz oddzielne ceny projektowe i katalogowe. Funkcje AI są odłożone i nie należą obecnie do zakresu wersji 2.0. Limity plików, retencja i docelowy rozmiar VPS wymagają dalszej weryfikacji. Nie przywracać usuniętych modułów bez zgody użytkownika.
