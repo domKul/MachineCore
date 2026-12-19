@@ -14,6 +14,7 @@ Status: v2.0 architecture baseline accepted on 2026-12-09. Threat-model and veri
 - Do not put session credentials or bearer tokens in `localStorage`; do not forward user cookies, authorization headers or client certificates to external sites.
 - The optional remembered login stores only the email address in that browser's local storage. Unchecking the option removes it. Passwords and session tokens are never stored there.
 - Apply login/reset throttles, neutral login errors, secure single-use reset/invitation tokens and session revocation when an account is disabled.
+- Password recovery links open the password reset form. Successful recovery invalidates existing sessions and the used link. Previously issued links using `/reset-password` remain supported.
 - Authorize every action against organization membership, role, project scope and object ownership in backend code. UI visibility is not security.
 
 ## Manual price AI: trust boundary and SSRF

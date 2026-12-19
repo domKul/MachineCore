@@ -255,7 +255,11 @@ def password_reset_confirm_view(request):
         payload = PasswordResetSerializer(data=_payload(request))
         if not payload.is_valid():
             return _form_error(ValidationError(payload.errors))
-        confirm_password_reset(**payload.validated_data)
+        confirm_password_reset(
+            uid=payload.validated_data["uid"],
+            token=payload.validated_data["token"],
+            password=payload.validated_data["new_password"],
+        )
     except (ValueError, json.JSONDecodeError):
         return _error(400, "invalid_request", "Nieprawidłowe dane żądania.")
     except ValidationError as error:
