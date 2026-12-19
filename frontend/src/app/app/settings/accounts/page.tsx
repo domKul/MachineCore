@@ -61,7 +61,7 @@ export default function AccountsPage() {
       const result = await apiRequest<{ notification_sent?: boolean | null } | undefined>(path, { method, body: JSON.stringify(body) });
       await load();
       setNotice(result?.notification_sent === false
-        ? "Konto zablokowano, ale nie udało się wysłać powiadomienia e-mail. Sprawdź SMTP."
+        ? `${method === "DELETE" ? "Konto usunięto" : "Konto zablokowano"}, ale nie udało się wysłać powiadomienia e-mail. Sprawdź SMTP.`
         : message);
       return true;
     } catch (requestError) {
@@ -186,7 +186,7 @@ function AccountEditor({ account, mutate, pending }: {
         {account.can_delete && <button className="button button-danger-quiet" onClick={() => setDeleteOpen(!deleteOpen)} type="button">Usuń konto permanentnie</button>}
         {account.can_delete && deleteOpen && <form className="settings-form" onSubmit={(event) => {
           event.preventDefault();
-          void mutate(path, "DELETE", { confirmation_email: deleteEmail }, "Konto zostało trwale usunięte.");
+          void mutate(path, "DELETE", { confirmation_email: deleteEmail }, "Konto usunięto. Wysłano powiadomienie e-mail.");
         }}>
           <p>Usunięcie odbierze dostęp do wszystkich firm. Projekty i historia cen pozostaną zachowane. Wpisz {account.email}, aby potwierdzić.</p>
           <label>Adres e-mail konta<input onChange={(event) => setDeleteEmail(event.target.value)} required type="email" value={deleteEmail} /></label>

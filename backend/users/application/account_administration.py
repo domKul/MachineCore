@@ -169,4 +169,11 @@ def delete_account(*, actor, user_id, confirmation_email):
     AccountAdministrationEvent.objects.create(
         actor=actor, target_id=str(target.pk), action="account.deleted"
     )
+    email = target.email
     target.delete()
+    try:
+        send_account_notification(recipient=email, kind="deleted")
+        return True
+    except NotificationError:
+        # A mail outage must not prevent an authorized account deletion.
+        return False
