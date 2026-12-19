@@ -381,17 +381,18 @@ export function AppNav({ user }: { user: AppUser }) {
 
   return (
     <>
-      <button
+      {!mobileOpen && <button
         aria-expanded={mobileOpen}
-        aria-label={mobileOpen ? "Zamknij menu" : "Otwórz menu"}
+        aria-label="Otwórz menu"
         className="mobile-sidebar-toggle"
-        onClick={() => setMobileOpen((current) => !current)}
+        onClick={() => setMobileOpen(true)}
         type="button"
       >
         <span /><span /><span />
-      </button>
+      </button>}
       {mobileOpen && <button aria-label="Zamknij menu" className="sidebar-backdrop" onClick={() => setMobileOpen(false)} type="button" />}
       <aside className={`app-sidebar${mobileOpen ? " is-mobile-open" : ""}`} aria-label="Główna nawigacja">
+        <button aria-label="Zamknij menu" className="mobile-sidebar-close" onClick={() => setMobileOpen(false)} type="button">×</button>
         <Link className="sidebar-brand" href="/app" onClick={() => setMobileOpen(false)}>
           <BrandMark />
           <span><strong>MachineCore</strong><small>ENGINEERING WORKSPACE</small></span>
