@@ -1,8 +1,10 @@
 # 0019 — Powiadomienia o koncie
 
-Wiadomości o utworzeniu konta, ustawieniu hasła tymczasowego, blokadzie i usunięciu
+Wiadomości o utworzeniu konta, zaproszeniu, potwierdzeniu adresu, ustawieniu
+hasła tymczasowego, blokadzie i usunięciu
 korzystają ze wspólnego szablonu HTML oraz wersji tekstowej. Treść jest
 renderowana po stronie serwera. Dane wejściowe w HTML podlegają escapowaniu.
+Wiadomości z działaniem zawierają przycisk i widoczny link zapasowy.
 
 Administracja kont platformy wysyła hasło tymczasowe na aktualny adres konta
 z linkiem do logowania. Błąd wysyłki wycofuje zmianę hasła. Hasło jest

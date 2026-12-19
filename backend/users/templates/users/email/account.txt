@@ -9,6 +9,9 @@ Adres e-mail: {{ recipient }}
 Hasło tymczasowe: {{ password }}
 
 Po zalogowaniu ustaw własne hasło. Nie udostępniaj hasła innym osobom.
+{% elif action_url %}
+{{ action_label }}: {{ action_url }}
+{{ detail }}
 {% else %}
 Jeśli uważasz, że to pomyłka, skontaktuj się z administratorem.
 {% endif %}

@@ -6,7 +6,6 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 
@@ -18,6 +17,7 @@ from organizations.models import (
     OrganizationInvitation,
     OrganizationMembership,
 )
+from users.application.notifications import send_styled_email
 from users.models import User
 
 UserModel = get_user_model()
@@ -29,19 +29,21 @@ def _issue_token() -> tuple[str, str]:
     return raw_token, token_hash
 
 
-def _send_email(*, subject: str, message: str, recipient: str) -> None:
+def _send_email(
+    *, subject: str, title: str, intro: str, action_url: str,
+    action_label: str, detail: str, recipient: str
+) -> None:
     try:
-        sent = send_mail(
+        send_styled_email(
             subject=subject,
-            message=message,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[recipient],
-            fail_silently=False,
+            recipient=recipient,
+            context={
+                "title": title, "intro": intro, "action_url": action_url,
+                "action_label": action_label, "detail": detail, "created": True,
+            },
         )
     except Exception as error:
         raise RuntimeError("Nie udało się wysłać wiadomości.") from error
-    if sent != 1:
-        raise RuntimeError("Nie udało się wysłać wiadomości.")
 
 
 @transaction.atomic
@@ -114,11 +116,11 @@ def create_invitation(
     transaction.on_commit(
         lambda: _send_email(
             subject=f"Zaproszenie do firmy {organization.name}",
-            message=(
-                f"Zaproszono Cię do firmy {organization.name} w MachineCore. "
-                f"Zaproszenie wygaśnie {invitation.expires_at:%Y-%m-%d %H:%M UTC}. "
-                f"Aby je przyjąć, otwórz: {accept_url}"
-            ),
+            title="Zaproszenie do MachineCore",
+            intro=f"Zaproszono Cię do firmy {organization.name} w MachineCore.",
+            action_url=accept_url,
+            action_label="Przyjmij zaproszenie",
+            detail=f"Zaproszenie jest ważne do {invitation.expires_at:%Y-%m-%d %H:%M UTC}.",
             recipient=normalized_email,
         )
     )
@@ -201,10 +203,14 @@ def accept_invitation(
     transaction.on_commit(
         lambda: _send_email(
             subject="Potwierdź adres e-mail w MachineCore",
-            message=(
-                f"Aby potwierdzić adres i aktywować członkostwo w firmie "
-                f"{invitation.organization.name}, otwórz: {verify_url}"
+            title="Potwierdź swój adres e-mail",
+            intro=(
+                "Potwierdź adres, aby aktywować członkostwo w firmie "
+                f"{invitation.organization.name}."
             ),
+            action_url=verify_url,
+            action_label="Potwierdź adres e-mail",
+            detail="Jeśli nie zakładasz konta, zignoruj tę wiadomość.",
             recipient=user.email,
         )
     )
@@ -347,7 +353,11 @@ def resend_invitation(*, organization: Organization, actor: User, invitation_id)
     transaction.on_commit(
         lambda: _send_email(
             subject=f"Zaproszenie do firmy {organization.name}",
-            message=f"Otwórz link, aby przyjąć zaproszenie: {accept_url}",
+            title="Zaproszenie do MachineCore",
+            intro=f"Ponownie zaproszono Cię do firmy {organization.name} w MachineCore.",
+            action_url=accept_url,
+            action_label="Przyjmij zaproszenie",
+            detail=f"Zaproszenie jest ważne do {invitation.expires_at:%Y-%m-%d %H:%M UTC}.",
             recipient=invitation.email,
         )
     )
@@ -394,7 +404,11 @@ def resend_verification(*, email: str) -> None:
     transaction.on_commit(
         lambda: _send_email(
             subject="Potwierdź adres e-mail w MachineCore",
-            message=f"Otwórz link, aby aktywować konto: {verify_url}",
+            title="Potwierdź swój adres e-mail",
+            intro="Potwierdź adres e-mail, aby aktywować konto MachineCore.",
+            action_url=verify_url,
+            action_label="Potwierdź adres e-mail",
+            detail="Jeśli nie zakładasz konta, zignoruj tę wiadomość.",
             recipient=user.email,
         )
     )
