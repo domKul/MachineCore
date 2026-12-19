@@ -75,6 +75,7 @@ def test_suspension_blocks_login_and_invalidates_old_sessions(admin_client):
     assert member_client.get("/api/v1/auth/me/").status_code in (401, 403)
 
 
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 def test_delete_preserves_projects_and_removes_access(admin_client):
     target = make_user("member@example.com")
     organization = Organization.objects.create(name="Firma", slug="firma")
@@ -90,7 +91,12 @@ def test_delete_preserves_projects_and_removes_access(admin_client):
         == 400
     )
     response = admin_client.delete(url, {"confirmation_email": target.email}, format="json")
-    assert response.status_code == 204
+    assert response.status_code == 200
+    assert response.json()["notification_sent"] is True
+    assert len(mail.outbox) == 1
+    assert mail.outbox[0].to == ["member@example.com"]
+    assert "trwale usunął" in mail.outbox[0].body
+    assert "Konto zostało usunięte" in mail.outbox[0].alternatives[0].content
     assert not User.objects.filter(pk=target_id).exists()
     assert not OrganizationMembership.objects.filter(user_id=target_id).exists()
     assert not ProjectMembership.objects.filter(user_id=target_id).exists()
@@ -99,6 +105,21 @@ def test_delete_preserves_projects_and_removes_access(admin_client):
     assert AccountAdministrationEvent.objects.filter(
         target_id=str(target_id), action="account.deleted"
     ).exists()
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+def test_delete_succeeds_when_notification_fails(admin_client, monkeypatch):
+    def fail_send(*args, **kwargs):
+        raise OSError("SMTP unavailable")
+
+    monkeypatch.setattr("users.application.notifications.EmailMultiAlternatives.send", fail_send)
+    user = make_user("deleted@example.com")
+    response = admin_client.delete(
+        f"{ACCOUNTS}{user.pk}/", {"confirmation_email": user.email}, format="json"
+    )
+    assert response.status_code == 200
+    assert response.json()["notification_sent"] is False
+    assert not User.objects.filter(pk=user.pk).exists()
 
 
 def test_only_platform_admin_can_manage_accounts(admin, admin_client):

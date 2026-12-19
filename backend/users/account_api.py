@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
-from rest_framework import serializers, status
+from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -79,8 +79,10 @@ def account_detail(request, user_id):
     if request.method == "DELETE":
         payload = DeleteConfirmation(data=request.data)
         payload.is_valid(raise_exception=True)
-        delete_account(actor=request.user, user_id=target.pk, **payload.validated_data)
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        notification_sent = delete_account(
+            actor=request.user, user_id=target.pk, **payload.validated_data
+        )
+        return Response({"status": "deleted", "notification_sent": notification_sent})
     payload = AccountChanges(data=request.data)
     payload.is_valid(raise_exception=True)
     target, notification_sent = update_account(

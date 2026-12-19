@@ -27,6 +27,11 @@ def send_account_notification(*, recipient: str, kind: str, password=None, organ
             "Konto zostało zablokowane",
             "Administrator zablokował Twoje konto. Logowanie jest obecnie niedostępne.",
         ),
+        "deleted": (
+            "Konto MachineCore zostało usunięte",
+            "Konto zostało usunięte",
+            "Administrator trwale usunął Twoje konto MachineCore. Logowanie jest niedostępne.",
+        ),
     }
     subject, title, intro = messages[kind]
     context = {
