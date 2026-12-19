@@ -1016,6 +1016,8 @@ td { color: #d9e0ea; }
 .organization-logo-field span, .organization-logo-name { color: var(--muted); font-size: 12px; font-weight: 400; }
 .platform-panel { align-items: flex-start; flex-direction: column; }
 .platform-panel .inline-form { width: min(100%, 560px); display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.platform-panel .inline-form[hidden] { display: none; }
+.platform-panel > .button { width: fit-content; }
 .platform-panel .inline-form input { width: 100%; max-width: none; }
 .platform-panel .inline-form .button { justify-self: start; }
 

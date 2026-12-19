@@ -33,6 +33,7 @@ export default function AppHomePage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [companyTab, setCompanyTab] = useState<"active" | "archived">("active");
 
   const load = useCallback(async () => {
@@ -70,6 +71,7 @@ export default function AppHomePage() {
       setOwnerEmail("");
       setLogo(null);
       form.reset();
+      setCreateOpen(false);
       setNotice(ownerEmail ? "Firma została utworzona. Wysłaliśmy zaproszenie właścicielowi." : "Firma została utworzona.");
       await load();
       notifyOrganizationChanged();
@@ -188,11 +190,15 @@ export default function AppHomePage() {
 
         {user.is_platform_admin && (
           <section className="panel platform-panel">
-            <div>
-              <h2>Utwórz firmę</h2>
-              <p>Operacja dostępna dla administratora platformy.</p>
-            </div>
-            <form className="inline-form" onSubmit={createOrganization}>
+            <button
+              aria-expanded={createOpen}
+              aria-controls="create-company-form"
+              className="button button-secondary"
+              onClick={() => setCreateOpen(!createOpen)}
+              type="button"
+            >{createOpen ? "Zwiń formularz tworzenia firmy" : "+ Utwórz firmę"}</button>
+            <form className="inline-form" hidden={!createOpen} id="create-company-form" onSubmit={createOrganization}>
+              <p>Formularz jest dostępny dla administratora platformy.</p>
               <label className="visually-hidden" htmlFor="organization-name">Nazwa firmy</label>
               <input
                 id="organization-name"
