@@ -250,7 +250,7 @@ def test_failed_provisioning_email_rolls_back(owner_and_organization, monkeypatc
     def fail_send(*args, **kwargs):
         raise OSError("SMTP unavailable")
 
-    monkeypatch.setattr("organizations.application.user_provisioning.send_mail", fail_send)
+    monkeypatch.setattr("users.application.notifications.EmailMultiAlternatives.send", fail_send)
     with pytest.raises(ValidationError, match="Nie udało się wysłać"):
         create_company_user(
             organization=organization, actor=admin, email="failed@example.com", role="editor"

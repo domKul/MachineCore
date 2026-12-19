@@ -58,9 +58,11 @@ export default function AccountsPage() {
     setError("");
     setNotice("");
     try {
-      await apiRequest(path, { method, body: JSON.stringify(body) });
+      const result = await apiRequest<{ notification_sent?: boolean | null } | undefined>(path, { method, body: JSON.stringify(body) });
       await load();
-      setNotice(message);
+      setNotice(result?.notification_sent === false
+        ? "Konto zablokowano, ale nie udało się wysłać powiadomienia e-mail. Sprawdź SMTP."
+        : message);
       return true;
     } catch (requestError) {
       setError(accountErrorMessage(requestError));
@@ -169,14 +171,14 @@ function AccountEditor({ account, mutate, pending }: {
       </section>
       <section className="account-editor-section">
         <h2>Hasło tymczasowe</h2>
-        <p>Użytkownik będzie musiał zmienić hasło przy następnym logowaniu.</p>
+        <p>Hasło i link do logowania zostaną wysłane e-mailem. Użytkownik zmieni hasło przy następnym logowaniu.</p>
         <form className="settings-form" onSubmit={(event) => {
           event.preventDefault();
           void mutate(path, "PATCH", { new_password: password }, "Ustawiono hasło tymczasowe. Sesje konta zostały unieważnione.")
             .then((ok) => { if (ok) setPassword(""); });
         }}>
           <label>Nowe hasło tymczasowe<input autoComplete="new-password" minLength={10} onChange={(event) => setPassword(event.target.value)} required type="password" value={password} /></label>
-          <button className="button button-secondary" disabled={pending} type="submit">Ustaw hasło</button>
+          <button className="button button-secondary" disabled={pending || !account.is_active} type="submit">Ustaw i wyślij hasło</button>
         </form>
       </section>
       <section className="account-editor-section">

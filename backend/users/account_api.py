@@ -83,8 +83,10 @@ def account_detail(request, user_id):
         return Response(status=status.HTTP_204_NO_CONTENT)
     payload = AccountChanges(data=request.data)
     payload.is_valid(raise_exception=True)
-    target = update_account(actor=request.user, user_id=target.pk, changes=payload.validated_data)
-    return Response({"account": account_payload(target)})
+    target, notification_sent = update_account(
+        actor=request.user, user_id=target.pk, changes=payload.validated_data
+    )
+    return Response({"account": account_payload(target), "notification_sent": notification_sent})
 
 
 @api_view(["PATCH"])

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;padding:24px 12px;background:#eef2f6;font-family:Arial,Helvetica,sans-serif;color:#17283b">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #dce4ec;border-radius:14px;overflow:hidden">
+      <tr><td style="background:#14273b;padding:24px 28px;color:#ffffff;font-size:23px;font-weight:bold;letter-spacing:1px">MachineCore</td></tr>
+      <tr><td style="padding:28px">
+        <h1 style="margin:0 0 14px;font-size:25px;line-height:1.25;color:#14273b">{{ title }}</h1>
+        <p style="margin:0 0 22px;font-size:16px;line-height:1.6;color:#41546a">{{ intro }}</p>
+        {% if password %}
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f2f6fa;border-radius:8px"><tr><td style="padding:18px">
+          <p style="margin:0 0 12px;font-size:14px;color:#41546a">Adres e-mail<br><strong style="color:#17283b;word-break:break-all">{{ recipient }}</strong></p>
+          <p style="margin:0;font-size:14px;color:#41546a">Hasło tymczasowe<br><strong style="font-family:monospace;font-size:17px;color:#17283b;word-break:break-all">{{ password }}</strong></p>
+        </td></tr></table>
+        <p style="margin:24px 0"><a href="{{ login_url }}" style="display:inline-block;background:#1765a6;color:#ffffff;text-decoration:none;padding:13px 22px;border-radius:7px;font-weight:bold">Zaloguj się do MachineCore</a></p>
+        <p style="margin:0;font-size:14px;line-height:1.6;color:#526579">Po zalogowaniu ustaw własne hasło. Nie udostępniaj hasła innym osobom.</p>
+        {% else %}
+        <p style="margin:0;font-size:14px;line-height:1.6;color:#526579">Jeśli uważasz, że to pomyłka, skontaktuj się z administratorem.</p>
+        {% endif %}
+      </td></tr>
+      <tr><td style="padding:16px 28px;border-top:1px solid #dce4ec;font-size:12px;color:#64748b">Wiadomość automatyczna · MachineCore</td></tr>
+    </table>
+  </td></tr></table>
+</body>
+</html>
