@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
 
-import { apiErrorMessage, apiRequest } from "@/lib/api";
+import { apiErrorMessage, apiRequest, RequestError } from "@/lib/api";
 
 export function PasswordResetForm() {
   const search = useSearchParams();
@@ -12,6 +12,7 @@ export function PasswordResetForm() {
   const token = search.get("token");
   const [email, setEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -22,6 +23,10 @@ export function PasswordResetForm() {
     setError("");
     try {
       if (uid && token) {
+        if (newPassword !== confirmation) {
+          setError("Hasła muszą być takie same.");
+          return;
+        }
         const response = await apiRequest<{ message: string }>("/api/v1/auth/password-reset/confirm/", {
           method: "POST",
           body: JSON.stringify({ uid, token, new_password: newPassword }),
@@ -35,7 +40,10 @@ export function PasswordResetForm() {
         setMessage(response.message);
       }
     } catch (requestError) {
-      setError(apiErrorMessage(requestError));
+      const details = requestError instanceof RequestError
+        ? Object.values(requestError.fields).flatMap(value => Array.isArray(value) ? value.map(String) : [])
+        : [];
+      setError(details.length ? details.join(" ") : apiErrorMessage(requestError));
     } finally {
       setPending(false);
     }
@@ -57,6 +65,8 @@ export function PasswordResetForm() {
               <>
                 <label htmlFor="new-password">Nowe hasło</label>
                 <input id="new-password" autoComplete="new-password" minLength={10} onChange={(event) => setNewPassword(event.target.value)} required type="password" value={newPassword} />
+                <label htmlFor="confirm-password">Powtórz nowe hasło</label>
+                <input id="confirm-password" autoComplete="new-password" minLength={10} onChange={(event) => setConfirmation(event.target.value)} required type="password" value={confirmation} />
               </>
             ) : (
               <>

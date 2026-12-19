@@ -7,6 +7,8 @@ class ForcedPasswordChangeMiddleware:
         "/api/v1/auth/me/",
         "/api/v1/auth/logout/",
         "/api/v1/auth/password/change/",
+        "/api/v1/auth/password-reset/",
+        "/api/v1/auth/password-reset/confirm/",
     }
 
     def __init__(self, get_response):
