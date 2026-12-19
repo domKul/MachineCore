@@ -43,6 +43,10 @@ def test_invitation_is_hashed_single_use_and_activates_only_after_email_verifica
 
     assert invitation.email == "new.user@example.com"
     assert len(mail.outbox) == 1
+    invitation_html = mail.outbox[0].alternatives[0].content
+    assert "Przyjmij zaproszenie" in invitation_html
+    assert "Fabryka" in invitation_html
+    assert "/invitations/accept?token=" in invitation_html
     raw_invitation_token = re.search(r"token=([^\s]+)", mail.outbox[0].body).group(1)
     assert invitation.token_hash == hashlib.sha256(raw_invitation_token.encode()).hexdigest()
     assert raw_invitation_token not in invitation.token_hash
@@ -58,6 +62,7 @@ def test_invitation_is_hashed_single_use_and_activates_only_after_email_verifica
     assert not OrganizationMembership.objects.filter(user=invited_user).exists()
 
     raw_verification_token = re.search(r"token=([^\s]+)", mail.outbox[1].body).group(1)
+    assert "Potwierdź adres e-mail" in mail.outbox[1].alternatives[0].content
     verified_user = verify_email(token=raw_verification_token)
     assert verified_user.is_active is True
     membership = OrganizationMembership.objects.get(user=verified_user, organization=organization)
@@ -226,6 +231,10 @@ def test_platform_admin_can_switch_to_any_company_and_create_user(owner_and_orga
     assert mail.outbox[0].to == ["new@example.com"]
     assert "long-safe-temp-password" in mail.outbox[0].body
     assert "/login" in mail.outbox[0].body
+    creation_html = mail.outbox[0].alternatives[0].content
+    assert "Witaj w MachineCore" in creation_html
+    assert "Zaloguj się do MachineCore" in creation_html
+    assert "long-safe-temp-password" in creation_html
 
     generated = client.post(
         "/api/v1/organizations/active/members/",

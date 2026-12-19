@@ -7,15 +7,28 @@ class NotificationError(Exception):
     """The account email could not be submitted to the mail server."""
 
 
+def send_styled_email(*, recipient: str, subject: str, context: dict):
+    message = EmailMultiAlternatives(
+        subject=subject,
+        body=render_to_string("users/email/account.txt", context),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        to=[recipient],
+    )
+    message.attach_alternative(render_to_string("users/email/account.html", context), "text/html")
+    if message.send(fail_silently=False) != 1:
+        raise NotificationError("Nie udało się wysłać wiadomości.")
+
+
 def send_account_notification(*, recipient: str, kind: str, password=None, organization=None):
     if settings.EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend":
         raise NotificationError("Skonfiguruj SMTP, aby wysłać wiadomość o koncie.")
 
     messages = {
         "created": (
-            "Twoje konto w MachineCore",
-            "Twoje konto jest gotowe",
-            f"Utworzono dla Ciebie konto w firmie {organization} w MachineCore.",
+            "Witaj w MachineCore — Twoje konto jest gotowe",
+            "Witaj w MachineCore",
+            f"Utworzono dla Ciebie konto w firmie {organization}. "
+            "Poniżej znajdziesz dane potrzebne do pierwszego logowania.",
         ),
         "reset": (
             "Nowe hasło tymczasowe w MachineCore",
@@ -40,19 +53,11 @@ def send_account_notification(*, recipient: str, kind: str, password=None, organ
         "recipient": recipient,
         "password": password,
         "login_url": f"{settings.FRONTEND_BASE_URL.rstrip('/')}/login" if password else None,
+        "action_label": "Zaloguj się do MachineCore" if password else None,
+        "created": kind == "created",
     }
     try:
-        message = EmailMultiAlternatives(
-            subject=subject,
-            body=render_to_string("users/email/account.txt", context),
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            to=[recipient],
-        )
-        message.attach_alternative(
-            render_to_string("users/email/account.html", context), "text/html"
-        )
-        if message.send(fail_silently=False) != 1:
-            raise NotificationError("Nie udało się wysłać wiadomości.")
+        send_styled_email(recipient=recipient, subject=subject, context=context)
     except Exception:
         raise NotificationError(
             "Nie udało się wysłać wiadomości. Sprawdź konfigurację SMTP i spróbuj ponownie."
