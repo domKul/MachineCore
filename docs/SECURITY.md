@@ -8,6 +8,7 @@ Status: v2.0 architecture baseline accepted on 2026-12-09. Threat-model and veri
 - Provision the first platform administrator only through the explicit runtime-secret bootstrap command. Platform administrator cross-tenant access is distinct from company membership and all mutations remain audited.
 - Directly provisioned company users receive a temporary password, are marked for forced password change, and are blocked server-side from other APIs until they change it.
 - The temporary password is sent to the user by email with the login link. It is never included in API responses or audit events. SMTP failure rolls back account creation. See ADR 0018.
+- Account password resets use the same HTML and text email templates. SMTP failure rolls back the password reset. Account suspension remains effective if its notification fails, and the administration panel shows a warning. See ADR 0019.
 - Use same-site Django sessions with `HttpOnly`, production `Secure`, deliberate `SameSite`, session rotation and server-side invalidation. Protect unsafe requests with CSRF middleware. Keep CORS deny-by-default.
 - Login defaults to a browser-session cookie. “Zapamiętaj logowanie” enables a persistent cookie for `SESSION_COOKIE_AGE` seconds, 14 days by default. Logout and account revocation still invalidate the server session.
 - Do not put session credentials or bearer tokens in `localStorage`; do not forward user cookies, authorization headers or client certificates to external sites.

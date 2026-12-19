@@ -1,5 +1,7 @@
 import pytest
 from django.conf import settings
+from django.core import mail
+from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -134,6 +136,7 @@ def test_last_active_owner_cannot_be_removed(admin_client):
     )
 
 
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 def test_admin_can_change_company_role_and_reset_password(admin_client):
     user = make_user("member@example.com")
     organization = Organization.objects.create(name="Firma", slug="firma")
@@ -153,6 +156,43 @@ def test_admin_can_change_company_role_and_reset_password(admin_client):
     assert user.must_change_password
     assert user.check_password("a-new-temporary-password")
     assert "password" not in response.json()["account"]
+    assert response.json()["notification_sent"] is True
+    assert mail.outbox[0].to == [user.email]
+    assert "a-new-temporary-password" in mail.outbox[0].body
+    assert "/login" in mail.outbox[0].body
+    assert "a-new-temporary-password" in mail.outbox[0].alternatives[0].content
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+def test_block_sends_one_notification(admin_client):
+    user = make_user("blocked@example.com")
+    url = f"{ACCOUNTS}{user.pk}/"
+    response = admin_client.patch(url, {"is_active": False}, format="json")
+    assert response.json()["notification_sent"] is True
+    assert mail.outbox[0].to == [user.email]
+    assert "zablokowane" in mail.outbox[0].body
+    assert "Hasło tymczasowe:" not in mail.outbox[0].body
+    admin_client.patch(url, {"is_active": False}, format="json")
+    assert len(mail.outbox) == 1
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+def test_mail_failure_keeps_block_but_rolls_back_password(admin_client, monkeypatch):
+    def fail_send(*args, **kwargs):
+        raise OSError("SMTP unavailable")
+
+    monkeypatch.setattr("users.application.notifications.EmailMultiAlternatives.send", fail_send)
+    user = make_user("member@example.com")
+    url = f"{ACCOUNTS}{user.pk}/"
+    response = admin_client.patch(url, {"new_password": "a-new-temporary-password"}, format="json")
+    assert response.status_code == 400
+    user.refresh_from_db()
+    assert user.check_password("a-strong-test-password")
+    response = admin_client.patch(url, {"is_active": False}, format="json")
+    assert response.status_code == 200
+    assert response.json()["notification_sent"] is False
+    user.refresh_from_db()
+    assert not user.is_active
 
 
 def test_suspended_login_explains_status_only_with_correct_password(admin_client):

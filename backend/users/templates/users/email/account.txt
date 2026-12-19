@@ -1,0 +1,16 @@
+{% autoescape off %}MACHINECORE
+
+{{ title }}
+
+{{ intro }}
+{% if password %}
+Link do logowania: {{ login_url }}
+Adres e-mail: {{ recipient }}
+Hasło tymczasowe: {{ password }}
+
+Po zalogowaniu ustaw własne hasło. Nie udostępniaj hasła innym osobom.
+{% else %}
+Jeśli uważasz, że to pomyłka, skontaktuj się z administratorem.
+{% endif %}
+Wiadomość automatyczna · MachineCore
+{% endautoescape %}

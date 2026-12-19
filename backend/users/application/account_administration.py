@@ -11,6 +11,7 @@ from organizations.models import (
     OrganizationMembership,
 )
 from projects.models import ProjectMembership
+from users.application.notifications import NotificationError, send_account_notification
 from users.models import AccountAdministrationEvent
 
 User = get_user_model()
@@ -67,6 +68,7 @@ def update_account(*, actor, user_id, changes):
     _lock_accounts()
     require_platform_admin(User.objects.get(pk=actor.pk))
     target = User.objects.get(pk=user_id)
+    was_active = target.is_active
     active = changes.get("is_active", target.is_active)
     platform_admin = changes.get("is_platform_admin", target.is_staff and target.is_superuser)
     _protect_admin(actor, target, active=active, platform_admin=platform_admin)
@@ -78,6 +80,8 @@ def update_account(*, actor, user_id, changes):
             target.session_version += 1
             _invalidate_pending_verification(target)
     if "new_password" in changes:
+        if not active:
+            raise ValidationError("Najpierw włącz konto, aby wysłać hasło tymczasowe.")
         validate_password(changes["new_password"], target)
         target.set_password(changes["new_password"])
         target.must_change_password = True
@@ -112,6 +116,22 @@ def update_account(*, actor, user_id, changes):
         fields.extend(["is_staff", "is_superuser"])
     fields.append("session_version")
     target.save(update_fields=fields)
+    notification_sent = None
+    if "new_password" in changes:
+        try:
+            send_account_notification(
+                recipient=target.email, kind="reset", password=changes["new_password"]
+            )
+        except NotificationError as error:
+            raise ValidationError(str(error)) from None
+        notification_sent = True
+    elif was_active and not target.is_active:
+        try:
+            send_account_notification(recipient=target.email, kind="blocked")
+            notification_sent = True
+        except NotificationError:
+            # A security suspension must remain effective even when SMTP is unavailable.
+            notification_sent = False
     AccountAdministrationEvent.objects.create(
         actor=actor,
         target_id=str(target.pk),
@@ -124,7 +144,7 @@ def update_account(*, actor, user_id, changes):
         | ({"email_changed": True} if email_changed else {})
         | ({"password_reset": True} if "new_password" in changes else {}),
     )
-    return target
+    return target, notification_sent
 
 
 @transaction.atomic
