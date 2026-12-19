@@ -89,6 +89,7 @@ export default function AccountsPage() {
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
         {notice && <p className="notice" role="status">{notice}</p>}
+        <TestEmailForm />
         <label className="account-search">
           <span>Szukaj konta</span>
           <input onChange={(event) => setSearch(event.target.value)} placeholder="E-mail lub imię i nazwisko" value={search} />
@@ -122,6 +123,44 @@ export default function AccountsPage() {
         </section>
       </main>
     </div>
+  );
+}
+
+function TestEmailForm() {
+  const [email, setEmail] = useState("");
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setNotice("");
+    setError("");
+    try {
+      const response = await apiRequest<{ message: string }>("/api/v1/auth/platform/test-email/", {
+        method: "POST",
+        body: JSON.stringify({ email }),
+      });
+      setNotice(`${response.message} Sprawdź skrzynkę odbiorcy.`);
+    } catch (requestError) {
+      setError(accountErrorMessage(requestError));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <details className="company-management panel">
+      <summary>Testowy e-mail</summary>
+      <p>Wyślij zwykłą wiadomość tekstową bez linków i haseł.</p>
+      <form className="settings-form" onSubmit={(event) => void send(event)}>
+        <label>Adres odbiorcy<input autoComplete="email" onChange={(event) => setEmail(event.target.value)} required type="email" value={email} /></label>
+        <button className="button button-secondary" disabled={pending} type="submit">{pending ? "Wysyłanie…" : "Wyślij testowy e-mail"}</button>
+      </form>
+      {notice && <p className="notice" role="status">{notice}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </details>
   );
 }
 

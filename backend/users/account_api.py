@@ -1,9 +1,10 @@
 from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
-from rest_framework import serializers
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework import serializers, status
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 
 from organizations.application.memberships import update_membership
 from organizations.models import OrganizationMembership
@@ -12,6 +13,7 @@ from users.application.account_administration import (
     require_platform_admin,
     update_account,
 )
+from users.application.notifications import NotificationError, send_plain_test_email
 
 User = get_user_model()
 
@@ -30,6 +32,29 @@ class AccountChanges(serializers.Serializer):
 
 class DeleteConfirmation(serializers.Serializer):
     confirmation_email = serializers.EmailField()
+
+
+class TestEmailThrottle(UserRateThrottle):
+    scope = "test-email"
+    rate = "5/hour"
+
+
+class TestEmailRecipient(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+@throttle_classes([TestEmailThrottle])
+def send_test_email_view(request):
+    require_platform_admin(request.user)
+    payload = TestEmailRecipient(data=request.data)
+    payload.is_valid(raise_exception=True)
+    try:
+        send_plain_test_email(recipient=payload.validated_data["email"])
+    except NotificationError as error:
+        return Response({"message": str(error)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    return Response({"message": "Serwer poczty przyjął wiadomość testową."})
 
 
 class MembershipChanges(serializers.Serializer):
