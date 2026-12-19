@@ -18,6 +18,7 @@ from organizations.application.access import (
 from organizations.application.audit import record_event
 from organizations.application.invitations import (
     create_invitation,
+    delete_invitation,
     resend_invitation,
     revoke_invitation,
 )
@@ -298,6 +299,16 @@ def organization_invitation_revoke_view(request, invitation_id):
         organization=context.organization,
         actor=request.user,
         invitation_id=invitation_id,
+    )
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def organization_invitation_delete_view(request, invitation_id):
+    context = require_active_context(request)
+    delete_invitation(
+        organization=context.organization, actor=request.user, invitation_id=invitation_id
     )
     return Response(status=status.HTTP_204_NO_CONTENT)
 

@@ -18,6 +18,11 @@ urlpatterns = [
         name="organization-invitations",
     ),
     path(
+        "active/invitations/<uuid:invitation_id>/",
+        api.organization_invitation_delete_view,
+        name="organization-invitation-delete",
+    ),
+    path(
         "active/invitations/<uuid:invitation_id>/revoke/",
         api.organization_invitation_revoke_view,
         name="organization-invitation-revoke",

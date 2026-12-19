@@ -286,6 +286,7 @@ def _activate_membership(*, invitation: OrganizationInvitation, user: User) -> N
 
 
 @transaction.atomic
+@transaction.atomic
 def revoke_invitation(*, organization: Organization, actor: User, invitation_id) -> None:
     actor_membership = OrganizationMembership.objects.filter(
         organization=organization, user=actor, is_active=True
@@ -324,6 +325,33 @@ def revoke_invitation(*, organization: Organization, actor: User, invitation_id)
         target_type="invitation",
         target_id=invitation.id,
     )
+
+
+@transaction.atomic
+def delete_invitation(*, organization: Organization, actor: User, invitation_id) -> None:
+    membership = OrganizationMembership.objects.filter(
+        organization=organization, user=actor, is_active=True
+    ).first()
+    if not actor.is_platform_admin:
+        if membership is None:
+            raise PermissionDenied("Brak dostępu do tej firmy.")
+        require_company_admin(OrganizationContext(organization=organization, membership=membership))
+    try:
+        invitation = OrganizationInvitation.objects.select_for_update().get(
+            id=invitation_id, organization=organization
+        )
+    except OrganizationInvitation.DoesNotExist as error:
+        raise ValidationError("Nie znaleziono zaproszenia.") from error
+    if not invitation.accepted_at and not invitation.revoked_at:
+        revoke_invitation(organization=organization, actor=actor, invitation_id=invitation.id)
+    record_event(
+        organization=organization,
+        actor=actor,
+        action="invitation.deleted",
+        target_type="invitation",
+        target_id=invitation.id,
+    )
+    invitation.delete()
 
 
 @transaction.atomic

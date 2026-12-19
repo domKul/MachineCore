@@ -103,6 +103,14 @@ td select { min-width: 170px; min-height: 36px; padding: 7px 9px; font-size: 12p
 .action-cell { display: flex; flex-wrap: wrap; gap: 6px; }
 .invite-form { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(180px, .7fr) auto; align-items: end; gap: 12px; margin-bottom: 20px; }
 .invite-form > div { display: flex; flex-direction: column; gap: 8px; }
+.invitation-history { border: 1px solid #35465b; border-radius: 10px; background: #192330; overflow: hidden; }
+.invitation-history > summary { display: flex; align-items: center; gap: 10px; padding: 13px 15px; color: #dce8f8; cursor: pointer; font-weight: 650; list-style: none; }
+.invitation-history > summary::-webkit-details-marker { display: none; }
+.invitation-history > summary::before { content: "›"; font-size: 21px; line-height: 1; transition: transform .18s ease; }
+.invitation-history[open] > summary::before { transform: rotate(90deg); }
+.invitation-history[open] > summary { border-bottom: 1px solid #35465b; }
+.invitation-count { margin-left: auto; border-radius: 20px; padding: 3px 9px; background: #28384b; color: #b7ccef; font-size: 12px; }
+.invitation-history > .empty-inline { margin: 14px; }
 .inline-form { display: flex; gap: 10px; margin-top: 15px; }
 .inline-form input { max-width: 380px; }
 .platform-panel { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
