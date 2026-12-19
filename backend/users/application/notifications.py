@@ -1,10 +1,30 @@
 from django.conf import settings
-from django.core.mail import EmailMultiAlternatives
+from django.core.mail import EmailMultiAlternatives, send_mail
 from django.template.loader import render_to_string
 
 
 class NotificationError(Exception):
     """The account email could not be submitted to the mail server."""
+
+
+def send_plain_test_email(*, recipient: str) -> None:
+    if settings.EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend":
+        raise NotificationError("Skonfiguruj SMTP, aby wysłać wiadomość testową.")
+    try:
+        sent = send_mail(
+            subject="Test poczty MachineCore",
+            message=(
+                "To jest testowa wiadomość z MachineCore.\n\n"
+                "Jeśli ją otrzymujesz, wiadomość testowa dotarła do skrzynki."
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[recipient],
+            fail_silently=False,
+        )
+        if sent != 1:
+            raise NotificationError("Nie udało się wysłać wiadomości testowej.")
+    except Exception:
+        raise NotificationError("Nie udało się wysłać wiadomości. Sprawdź SMTP.") from None
 
 
 def send_styled_email(*, recipient: str, subject: str, context: dict):

@@ -3,6 +3,7 @@ from django.urls import path
 from users import account_api, api
 
 urlpatterns = [
+    path("platform/test-email/", account_api.send_test_email_view, name="platform-test-email"),
     path("platform/accounts/", account_api.account_list, name="platform-accounts"),
     path("platform/accounts/<int:user_id>/", account_api.account_detail, name="platform-account"),
     path(
