@@ -1,4 +1,4 @@
-185-170-198-164.sslip.io {
+185-170-198-164.sslip.io, machincore.tech {
 	encode zstd gzip
 	request_body {
 		max_size 110MB
