@@ -1,6 +1,15 @@
 # MachineCore — deployment architecture for v2.0
 
-Status: production Compose configuration is provided for the authorized clean VPS deployment. Local `docker-compose.yml` remains development only. Until an owned domain is configured, this deployment uses `185-170-198-164.sslip.io`, a temporary public DNS name that resolves to the VPS IP. Replace it in `Caddyfile` and the Django origin settings once the operator chooses a domain.
+Status: production Compose configuration is provided for the authorized clean VPS deployment. Local `docker-compose.yml` remains development only. Caddy and Django accept `machincore.tech` and the existing `185-170-198-164.sslip.io` address.
+
+To activate the custom domain, point the apex A record at `185.170.198.164` in
+the authoritative DNS zone. Remove any conflicting A or AAAA records for the
+apex after verifying they are unused. Leave mail records unchanged. Caddy
+obtains a TLS certificate once public DNS resolves to the VPS and ports 80
+and 443 are reachable. Verify HTTPS before setting
+`MACHINECORE_PUBLIC_URL=https://machincore.tech` in the protected
+`.env.production` and recreating the backend. This URL is used in new emails
+and QR codes. The old hostname remains available for existing links.
 
 ## Repository and CI/CD
 
