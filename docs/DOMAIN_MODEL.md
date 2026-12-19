@@ -1,5 +1,7 @@
 # MachineCore — DDD model for v2.0
 
+**Aktualny zakres:** funkcje AI są odłożone zgodnie z ADR 0021. Opisy AI poniżej zachowano jako wcześniejszą propozycję.
+
 Status: Stage 0 DDD model approved on 2026-12-09. Names describe domain ownership, not a requirement for a heavyweight framework or one Python package per noun.
 
 ## Bounded contexts

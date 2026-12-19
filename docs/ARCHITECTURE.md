@@ -1,5 +1,7 @@
 # MachineCore — architecture proposal for v2.0
 
+**Aktualny zakres:** funkcje AI są odłożone zgodnie z ADR 0021. Opisy AI poniżej zachowano jako wcześniejszą propozycję.
+
 Status: Stage 0 baseline approved by the product owner on 2026-12-09. The system is a single deployable modular monolith using Next.js, Django/DRF and PostgreSQL. This v2.0 baseline replaces the v1.2 business architecture.
 
 ## Goals and constraints
